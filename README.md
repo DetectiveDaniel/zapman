@@ -112,6 +112,8 @@ Catboozle opens through the local online-arcade wrapper in either educational se
 
 Run `node tests/arcade-audio.test.cjs` for the 34 audio profiles/entry points, sound events, native-audio preservation, gesture start, pause/mute, quiz/tab/page handling and win fanfares.
 
+Detective Mission guards now approach and circle the detective with eased velocity and turns. Their realistic opposite footsteps blend with a passing pose, and charging eases into a planted casting stance before a travelling zap. Contact uses a separating impulse instead of a backward teleport. Death and pause freeze their gait. Run `node tests/detective-guards.test.cjs` for enemy movement, frame-rate agreement, charge braking, collisions and pause/restart.
+
 ## Mobile arrow controls and Under the Drain
 
 The picker's **Mobile Mode** supplies the same four touch arrows to every game through `game-picker-back.js` and `mobile-controls.js`. The pad supports held directions, diagonal two-finger input, automatic key repeat and cancellation on tab changes, quizzes or loss of focus. Existing jump/fire buttons remain available. Arrows stay inside open sports dialogs; the root Hide ’n’ Seek pad stays hidden in the picker. Menu-based games use the arrows to choose controls. Bubble Blast and Jump Jump aim their slingshots with the arrows and launch on release.

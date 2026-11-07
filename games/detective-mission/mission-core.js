@@ -33,11 +33,41 @@
         this.guards.push({id:this.nextId++,x:clamp((i-(count-1)/2)*4,-10,10),z:this.player.z+14+(i%3)*3+this.random()*2,
           hp:boss?150:60+this.wave*10,maxHp:boss?150:60+this.wave*10,kind:boss?2:i%2,
           height:boss?2.8:2.45,radius:boss?1.1:.85,speed:boss?1.3:1.15,
-          cooldown:1.1+i*.55,charge:0,hit:0,alive:true,down:0,phase:this.random()*6.28});
+          cooldown:1.1+i*.55,charge:0,hit:0,alive:true,down:0,phase:this.random()*6.28,
+          vx:0,vz:0,step:0,moveSpeed:0,walking:0,casting:0,lean:0});
       }
       this.emit('wave',{wave:this.wave});
     }
     pause() { if(this.state==='playing')this.state='paused';else if(this.state==='paused')this.state='playing'; }
+    moveGuard(g,dt) {
+      const p=this.player,dist=distance(g,p),dx=(p.x-g.x)/(dist||1),dz=(p.z-g.z)/(dist||1);
+      let targetX=0,targetZ=0;
+      if(g.charge===0&&g.speed>0){
+        // Approach from afar, then circle instead of becoming a stationary target.
+        const approach=clamp((dist-6)/2,-1,1);
+        const circle=Math.sin(this.time*.7+g.phase)*.65*clamp((11-dist)/5,0,1);
+        targetX=dx*approach-dz*circle;targetZ=dz*approach+dx*circle;
+        // Give nearby guards some room, so their bodies do not stack together.
+        for(const other of this.guards){
+          if(other===g||!other.alive)continue;
+          const gap=distance(g,other),space=g.radius+other.radius+.45;
+          if(gap<space){const strength=(space-gap)/space;targetX+=(g.x-other.x)/(gap||1)*strength;targetZ+=(g.z-other.z)/(gap||1)*strength;}
+        }
+        const length=Math.hypot(targetX,targetZ),scale=g.speed/Math.max(1,length);
+        targetX*=scale;targetZ*=scale;
+      }
+      const decay=Math.exp(-9*dt),oldX=g.x,oldZ=g.z;
+      g.x=clamp(g.x+targetX*dt+(g.vx-targetX)*(1-decay)/9,-13,13);
+      g.z+=targetZ*dt+(g.vz-targetZ)*(1-decay)/9;
+      g.vx=targetX+(g.vx-targetX)*decay;g.vz=targetZ+(g.vz-targetZ)*decay;
+      if(g.x===13&&g.vx>0||g.x===-13&&g.vx<0)g.vx=0;
+      if(!targetX&&!targetZ&&Math.hypot(g.vx,g.vz)<.005){g.vx=0;g.vz=0;}
+      const travelled=Math.hypot(g.x-oldX,g.z-oldZ);
+      g.step+=travelled;g.moveSpeed=dt>0?travelled/dt:0;
+      g.walking+=(clamp(g.moveSpeed/.5,0,1)-g.walking)*(1-Math.exp(-12*dt));
+      g.casting+=((g.charge>0?1:0)-g.casting)*(1-Math.exp(-16*dt));
+      g.lean+=(clamp(g.vx*.025,-.045,.045)-g.lean)*(1-Math.exp(-9*dt));
+    }
     nearest() { return this.guards.filter(g=>g.alive&&distance(g,this.player)<=27).sort((a,b)=>distance(a,this.player)-distance(b,this.player))[0]||null; }
     fire(targetId) {
       if(this.state!=='playing'||this.player.cooldown>0)return false;
@@ -95,6 +125,7 @@
       for(const g of this.guards) {
         g.hit=Math.max(0,g.hit-dt);
         if(!g.alive){g.down=Math.max(0,g.down-dt);continue;}
+        this.moveGuard(g,dt);
         const dist=distance(g,p);
         if(g.charge>0) {
           g.charge=Math.max(0,g.charge-dt);
@@ -104,12 +135,12 @@
             g.cooldown=g.kind===2?1.8:2.5+this.random()*.5;this.emit('enemyFire');
           }
         } else {
-          if(dist>6){g.x+=(p.x-g.x)/(dist||1)*g.speed*dt;g.z+=(p.z-g.z)/(dist||1)*g.speed*dt;}
           g.cooldown-=dt;
           if(g.cooldown<=0&&dist<24){g.charge=1.1;this.emit('warning');}
         }
         if(dist<g.radius+.55&&this.hurt(18,g.id)) {
-          g.x+=(g.x-p.x)/(dist||1)*1.8;g.z+=(g.z-p.z)/(dist||1)*1.8;
+          // Ease out of contact rather than teleporting the guard backward.
+          g.vx+=(g.x-p.x)/(dist||1)*4;g.vz+=(g.z-p.z)/(dist||1)*4;
         }
       }
       for(const b of this.projectiles) {

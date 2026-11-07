@@ -12,6 +12,8 @@
   const images={},cardCanvases=[];
   const poseCanvas=document.createElement('canvas');poseCanvas.width=512;poseCanvas.height=768;
   const poseContext=poseCanvas.getContext('2d');
+  const guardCanvas=document.createElement('canvas');guardCanvas.width=512;guardCanvas.height=768;
+  const guardContext=guardCanvas.getContext('2d');
   let loaded=false,last=performance.now(),dashQueued=false,toastTime=0,displayedState='',damageFlash=0,drawTime=0;
 
   function clearInput(){keys.clear();touch.clear();pointer.held=false;dashQueued=false;}
@@ -100,8 +102,19 @@
     if(guard.charge>0){
       ctx.save();ctx.strokeStyle='#e08cff';ctx.lineWidth=2;ctx.globalAlpha=.75;ctx.beginPath();ctx.ellipse(point.x,point.y,height*.42,height*.1,0,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
+    const gc=guardContext,frames=motion.guardFrames(guard),walk=guard.walking,cast=guard.casting;
+    gc.clearRect(0,0,512,768);gc.save();gc.globalCompositeOperation='lighter';
+    sprite(gc,images.guards,art.guards[0][guard.kind],256,756,720,(1-walk)*(1-cast));
+    for(const [frame,weight]of [[frames.a,1-frames.mix],[frames.b,frames.mix]]){
+      const passing=frame%2===1,image=passing?images.guards:images.guardWalk;
+      const rect=passing?art.guards[0][guard.kind]:art.guardWalking[frame/2][guard.kind];
+      sprite(gc,image,rect,256,756,720,walk*weight*(1-cast));
+    }
+    sprite(gc,images.guards,art.guards[1][guard.kind],256,756,720,cast);gc.restore();
+    const scale=height/720,bob=Math.sin(guard.step*7)*height*.004*walk;
     ctx.save();if(guard.hit>0)ctx.filter='brightness(1.7)';
-    sprite(ctx,images.guards,art.guards[guard.charge>0?1:0][guard.kind],point.x,point.y+Math.sin(drawTime*4+guard.phase)*1.5,height,opacity);ctx.restore();
+    ctx.translate(point.x,point.y);ctx.rotate(guard.lean);ctx.globalAlpha=opacity;
+    ctx.drawImage(guardCanvas,-256*scale,-756*scale-bob,512*scale,768*scale);ctx.restore();
     if(guard.alive){
       const barWidth=Math.max(35,height*.5);ctx.fillStyle='#08221dcc';ctx.fillRect(point.x-barWidth/2,point.y-height-14,barWidth,4);
       ctx.fillStyle=guard.kind===2?'#e19fff':'#ffc974';ctx.fillRect(point.x-barWidth/2,point.y-height-14,barWidth*guard.hp/guard.maxHp,4);
@@ -246,8 +259,8 @@
   window.__detectiveMissionDebug=()=>({state:mission.state,character:characters[selected].name,files:mission.files,wave:mission.wave,health:mission.player.health,guards:mission.guards.filter(g=>g.alive).length,loaded});
   selectCharacter(selected);syncScreens();
   const cycleFiles=characters.map(character=>'assets/walk-'+character.name.toLowerCase()+'.png');
-  Promise.all([loadImage('assets/detectives.png'),loadImage('assets/guards.png'),loadImage('assets/meadow.png'),loadImage('assets/case-file.png'),...cycleFiles.map(loadImage)]).then(([heroes,guards,field,caseFile,...walkCycles])=>{
-    Object.assign(images,{heroes,guards,field,caseFile,walkCycles});loaded=true;
+  Promise.all([loadImage('assets/detectives.png'),loadImage('assets/guards.png'),loadImage('assets/guards-walking.png'),loadImage('assets/meadow.png'),loadImage('assets/case-file.png'),...cycleFiles.map(loadImage)]).then(([heroes,guards,guardWalk,field,caseFile,...walkCycles])=>{
+    Object.assign(images,{heroes,guards,guardWalk,field,caseFile,walkCycles});loaded=true;
     cardCanvases.forEach((portrait,i)=>{const pc=portrait.getContext('2d');sprite(pc,heroes,art.heroes[0][i],portrait.width/2,portrait.height-10,portrait.height-22);});
     $('startButton').disabled=false;selectCharacter(selected);render();
   }).catch(()=>{$('startButton').textContent='ARTWORK UNAVAILABLE';$('loadError').classList.remove('hidden');});

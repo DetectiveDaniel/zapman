@@ -30,5 +30,9 @@
     const a=Math.floor(phase);
     return {a,b:(a+1)%8,mix:phase-a};
   }
-  return {create,reset,update,horizon,background,walkingPose,walkingFrames};
+  function guardFrames(guard){
+    const phase=((guard.step*.55+guard.phase)%1+1)%1*4,a=Math.floor(phase);
+    return {a,b:(a+1)%4,mix:phase-a};
+  }
+  return {create,reset,update,horizon,background,walkingPose,walkingFrames,guardFrames};
 });
