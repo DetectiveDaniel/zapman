@@ -14,6 +14,8 @@ Before December, **Try Advent Calendar!** previews every door. Preview features 
 
 A **Christmas is here!** welcome appears once each December in the picker. The preview has its own greeting and does not dismiss December’s welcome. The welcome waits for other dialogs to close.
 
+Collect all eight presents to earn **Golden Christmas**: an exclusive golden website/calendar theme and a **Present Champion** badge. The last present triggers a celebration; the reward dialog appears on the picker so it cannot interrupt an active game. Turn the golden theme on or off in Christmas Pack settings. It saves for the current season, expires on 1 January and uses separate preview progress.
+
 ## Games
 
 - Zapman (featured first: the robot city in Dimension 0012, The Rip in the Wardrobe on Earth in Dimension 0001, Rise of the Practiri in Dimension 3604, the thought machine in Dimension 0984, The Contestants in Dimension 3564, Out of the Flames in Dimension 6493, The Hysterics in a Roman colosseum, The Sea of Memories with slower movement and octopuses, Powerless with a jammed watch, invisible barriers and hostile Betterworlders, Cries of the Parasings with rainforest eagles after Sapphire repairs the watch, The Shadow Dimension with thick fog and chasing shadows, The Last Stand with punching attackers and five-second control rays after returning to Sapphire, and Level 13 The Waistlanders with cockroaches throwing TVs, books, toys, food and water bottles; includes friendly followers, Roman soldiers, watch combat and Skip Level)

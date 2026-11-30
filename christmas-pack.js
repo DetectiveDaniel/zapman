@@ -45,7 +45,7 @@
   ];
   const makeovers = ['classic', 'frost', 'candy', 'gingerbread', 'midnight'];
   const palettes = ['evergreen', 'frost', 'candy'];
-  const fresh = year => ({ year, unlocked: [], disabled: [], found: [], makeover: 'classic', palette: 'evergreen', wishes: '', greeting: '' });
+  const fresh = year => ({ year, unlocked: [], disabled: [], found: [], makeover: 'classic', palette: 'evergreen', wishes: '', greeting: '', goldenEnabled: true, rewardCelebrated: false });
   const days = values => [...new Set(Array.isArray(values) ? values.filter(n => Number.isInteger(n) && n >= 1 && n <= 24) : [])];
   function sanitize(value, year) {
     const data = value && value.year === year ? value : fresh(year);
@@ -55,7 +55,9 @@
       makeover: makeovers.includes(data.makeover) ? data.makeover : 'classic',
       palette: palettes.includes(data.palette) ? data.palette : 'evergreen',
       wishes: typeof data.wishes === 'string' ? data.wishes.slice(0, 500) : '',
-      greeting: typeof data.greeting === 'string' ? data.greeting.slice(0, 100) : ''
+      greeting: typeof data.greeting === 'string' ? data.greeting.slice(0, 100) : '',
+      goldenEnabled: data.goldenEnabled !== false,
+      rewardCelebrated: data.rewardCelebrated === true
     };
   }
   function activeDays(state, date, previewYear) {
@@ -74,13 +76,16 @@
     if (!gifts.some(g => g[0] === id) || state.found.includes(id)) return false;
     state.found.push(id); return true;
   }
+  function hasReward(state) {
+    return Array.isArray(state.found) && gifts.every(([id]) => state.found.includes(id));
+  }
   // These same state rules are exercised by the offline date-boundary tests.
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { features, gifts, fresh, sanitize, activeDays, grant, collect }; return;
+    module.exports = { features, gifts, fresh, sanitize, activeDays, grant, collect, hasReward }; return;
   }
   if (host.ZapmanChristmas) return;
   const scriptUrl = document.currentScript.src;
-  const sheet = document.createElement('link'); sheet.rel = 'stylesheet'; sheet.href = new URL('christmas-pack.css?v=easy-presents-6', scriptUrl).href; document.head.append(sheet);
+  const sheet = document.createElement('link'); sheet.rel = 'stylesheet'; sheet.href = new URL('christmas-pack.css?v=golden-reward-7', scriptUrl).href; document.head.append(sheet);
   function picture(day) {
     const feature = features[day - 1];
     return feature?.image ? new URL(feature.image, scriptUrl).href : null;
@@ -89,7 +94,7 @@
     return feature.image ? `<img class="christmas-feature-picture" src="${picture(feature.day)}" alt="">` : feature.icon;
   }
   const page = new URL(location.href), rootPage = new URL('.', scriptUrl).pathname === new URL('.', location.href).pathname;
-  let state, previewYear = null, panel, layer, badge, toast, globe, greeting, welcome, active = [], drawing = '', expiryTimer, toastTimer;
+  let state, previewYear = null, panel, layer, badge, toast, globe, greeting, welcome, rewardDialog, active = [], drawing = '', expiryTimer, toastTimer;
   const welcomeSeen = new Set();
   const now = () => new Date();
   function read(storage, key) { try { return JSON.parse(host[storage].getItem(key)); } catch { return null; } }
@@ -131,12 +136,28 @@
     }
     welcome.showModal();
   }
+  function showReward() {
+    // Celebrate immediately with confetti in games; show this dialog on the picker
+    // so an unpaused game cannot hurt the player behind a modal.
+    if (!rootPage || !active.includes(1) || !hasReward(state) || state.rewardCelebrated || document.querySelector('dialog[open]')) return;
+    state.rewardCelebrated = true; save();
+    if (!rewardDialog) {
+      rewardDialog = document.createElement('dialog'); rewardDialog.id = 'christmas-reward';
+      rewardDialog.setAttribute('aria-labelledby', 'christmas-reward-title');
+      rewardDialog.innerHTML = '<span class="christmas-reward-trophy" aria-hidden="true">🏆</span><p class="christmas-reward-eyebrow">8 OUT OF 8 PRESENTS FOUND</p><h1 id="christmas-reward-title">Golden Christmas unlocked!</h1><p>You found every present! Your special reward is an exclusive golden website and calendar theme, plus the <strong>Present Champion</strong> badge.</p><p>Choose your golden theme in Christmas Pack settings. Enjoy it until 1 January!</p><button type="button" autofocus>Brilliant!</button>';
+      rewardDialog.addEventListener('click', event => { if (event.target.closest('button')) rewardDialog.close(); });
+      rewardDialog.addEventListener('close', () => badge.focus());
+      document.body.append(rewardDialog);
+    }
+    rewardDialog.showModal(); burst(true);
+  }
+  function showPendingMessages() { showReward(); showWelcome(); }
   function announce(message) {
     toast.textContent = message; toast.hidden = false; clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
   }
-  function burst() {
-    if (!active.includes(22) || host.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  function burst(reward = false) {
+    if ((!reward && !active.includes(22)) || host.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const confetti = document.createElement('div'); confetti.className = 'christmas-confetti'; confetti.setAttribute('aria-hidden', 'true');
     confetti.innerHTML = Array.from({ length: 24 }, (_, i) => `<i style="--i:${i}"></i>`).join(''); document.body.append(confetti);
     setTimeout(() => confetti.remove(), 1800);
@@ -170,12 +191,20 @@
         event.preventDefault(); event.stopPropagation();
         if (!activeDays(state, now(), previewYear).includes(1)) { refresh(); return; }
         if (!collect(state, id)) return;
-        save(); refresh(); announce(`You found a present! ${state.found.length} of ${gifts.length}${previewYear ? ' in preview' : ''}.`); burst();
+        save(); refresh();
+        if (hasReward(state)) {
+          announce('All 8 presents found! Golden Christmas and your Present Champion badge are unlocked!'); burst(true);
+        } else { announce(`You found a present! ${state.found.length} of ${gifts.length}${previewYear ? ' in preview' : ''}.`); burst(); }
       });
       hostNode.append(present);
     }
   }
-  function badgeLabel() { badge.textContent = `🎄 ${previewYear ? 'Preview' : 'Christmas Pack'} · 🎁 ${state.found.length}/${gifts.length}`; }
+  function badgeLabel() {
+    const champion = hasReward(state);
+    badge.textContent = `🎄 ${previewYear ? 'Preview · ' : ''}${champion ? '🏆 Present Champion' : 'Christmas Pack'} · 🎁 ${state.found.length}/${gifts.length}`;
+    badge.classList.toggle('is-champion', champion);
+    badge.setAttribute('aria-label', `Open Christmas Pack settings. ${champion ? 'Present Champion. ' : ''}${state.found.length} of ${gifts.length} presents found.`);
+  }
   function drawDecorations() {
     const signature = active.join(',');
     if (drawing === signature) return;
@@ -194,6 +223,7 @@
     if (now().getMonth() === 11 || previewYear !== now().getFullYear()) previewYear = null;
     active = activeDays(state, now(), previewYear);
     document.body.classList.toggle('christmas-pack', active.includes(1));
+    document.body.classList.toggle('christmas-golden', active.includes(1) && hasReward(state) && state.goldenEnabled);
     features.forEach(({ day }) => document.body.classList.toggle(`christmas-day-${day}`, active.includes(day)));
     document.body.dataset.christmasPalette = active.includes(14) ? state.palette : 'evergreen';
     document.body.dataset.christmasMakeover = active.includes(3) ? state.makeover : 'classic';
@@ -205,13 +235,14 @@
     if (!available) {
       if (panel?.open) panel.close(); toast.hidden = true;
       if (welcome?.open) welcome.close();
+      if (rewardDialog?.open) rewardDialog.close();
       document.querySelectorAll('.christmas-confetti').forEach(node => node.remove());
     }
     // Expire at midnight, including pages left open on New Year’s Eve.
     clearTimeout(expiryTimer);
     const date = now(), midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
     expiryTimer = setTimeout(refresh, Math.max(1, midnight - date));
-    setTimeout(showWelcome, 0);
+    setTimeout(showPendingMessages, 0);
   }
   function unlock(day, options = {}) {
     const date = now();
@@ -235,6 +266,7 @@
       panel.addEventListener('click', event => {
         if (event.target.closest('[data-christmas-close]')) panel.close();
         if (event.target.closest('[data-christmas-celebrate]')) burst();
+        if (event.target.closest('[data-christmas-reward-celebrate]') && hasReward(state)) burst(true);
         if (event.target.closest('[data-christmas-exit-preview]')) {
           previewYear = null; const url = new URL(location.href); url.searchParams.delete('christmasPreview');
           try { history.replaceState({}, '', url.href); } catch { /* No persistent December progress was changed. */ }
@@ -250,6 +282,7 @@
         }
         if (target.id === 'christmas-makeover' && active.includes(3) && makeovers.includes(target.value)) state.makeover = target.value;
         if (target.id === 'christmas-palette' && active.includes(14) && palettes.includes(target.value)) state.palette = target.value;
+        if (target.id === 'christmas-golden-toggle' && hasReward(state)) state.goldenEnabled = target.checked;
         save(); refresh();
       });
       panel.addEventListener('input', event => {
@@ -263,6 +296,7 @@
     panel.innerHTML = `<div class="christmas-panel-top"><span>${previewYear ? 'EARLY PREVIEW' : 'DECEMBER ' + state.year}</span><button type="button" data-christmas-close>Close</button></div>
       <h1 id="christmas-pack-title">Your Christmas Pack</h1><p>Open Advent Calendar doors to add more features. Everything ends on 1 January${previewYear ? '. Preview progress is separate from December' : ''}.</p>
       <section class="christmas-hunt"><h2>🎁 Present hunt · ${state.found.length}/${gifts.length}</h2><p>Find three glowing gifts on the Browny City, Bye!cycle and TNT Parkour cards in the game picker. Five more are near the right-hand edge inside Zapman, Browny City, Bye!cycle, TNT Parkour and Silly Billies.</p><p>${state.found.length === gifts.length ? 'You found every present! Merry Christmas, brilliant explorer!' : 'Look for a large gift marked Collect! Tap it to collect it. Each one counts once.'}</p></section>
+      <section class="christmas-bonus"><h2>${hasReward(state) ? '🏆 Present Champion reward' : '🔒 Special Christmas reward'}</h2>${hasReward(state) ? `<p>Golden Christmas is yours! Enjoy an exclusive golden website and calendar makeover, plus your champion badge, until 1 January.</p><label><input id="christmas-golden-toggle" type="checkbox" ${state.goldenEnabled ? 'checked' : ''}> Use my Golden Christmas theme</label><button type="button" data-christmas-reward-celebrate>Celebrate my reward!</button>` : '<p>Collect all eight presents to unlock Golden Christmas: a special golden theme and the Present Champion badge.</p>'}</section>
 
       ${active.includes(3) ? '<label class="christmas-choice">Calendar makeover<select id="christmas-makeover"><option value="classic">Classic Christmas</option><option value="frost">Frost</option><option value="candy">Candy Cane</option><option value="gingerbread">Gingerbread</option><option value="midnight">Midnight</option></select></label>' : ''}
       ${active.includes(14) ? '<label class="christmas-choice">Website colours<select id="christmas-palette"><option value="evergreen">Evergreen</option><option value="frost">Frost Blue</option><option value="candy">Candy Pink</option></select></label>' : ''}
@@ -288,7 +322,7 @@
   host.addEventListener('storage', event => { if (event.key?.startsWith('zapman-christmas-')) { load(); refresh(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
   // Queue the welcome after a calendar/settings dialog closes, never over it.
-  document.addEventListener('close', () => setTimeout(showWelcome, 0), true);
+  document.addEventListener('close', () => setTimeout(showPendingMessages, 0), true);
   document.addEventListener('click', event => {
     const link = event.target.closest?.('a[href]'); if (!link) return;
     const url = new URL(link.href, location.href);

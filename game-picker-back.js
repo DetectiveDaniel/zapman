@@ -2,7 +2,7 @@
   const sharedScriptUrl = document.currentScript?.src || "../../game-picker-back.js";
   if (!window.ZapmanChristmas && !document.querySelector('#zapman-christmas-script')) {
     const christmas = document.createElement('script'); christmas.id = 'zapman-christmas-script';
-    christmas.src = new URL('christmas-pack.js?v=easy-presents-6', sharedScriptUrl).href;
+    christmas.src = new URL('christmas-pack.js?v=golden-reward-7', sharedScriptUrl).href;
     document.body.append(christmas);
   }
   const pickerUrl = new URL("index.html", sharedScriptUrl).href;

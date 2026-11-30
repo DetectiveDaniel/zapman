@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const { features, gifts, fresh, sanitize, activeDays, grant, collect } = require('../christmas-pack.js');
+const { features, gifts, fresh, sanitize, activeDays, grant, collect, hasReward } = require('../christmas-pack.js');
 assert.equal(features.length,24); assert.equal(new Set(features.map(f=>f.title)).size,24);
 assert.equal(gifts.length,8);
 const original=fresh(2026); grant(original,3); assert.deepEqual(original.unlocked,[1,3]);
@@ -16,6 +16,9 @@ assert(collect(original,gifts[0][0])); assert(!collect(original,gifts[0][0])); a
 const bad=sanitize({year:2026,unlocked:[1,1,99,'3'],disabled:[99,3],found:[gifts[0][0],gifts[0][0],'fake'],makeover:'<script>',palette:'bad',wishes:'x'.repeat(700)},2026);
 assert.deepEqual(bad.unlocked,[1]); assert.deepEqual(bad.disabled,[3]); assert.equal(bad.found.length,1);
 assert.equal(bad.makeover,'classic'); assert.equal(bad.palette,'evergreen'); assert.equal(bad.wishes.length,500);
+assert(!hasReward({found:Array(8).fill(gifts[0][0])}),'Duplicated presents cannot unlock the reward.');
+assert(!hasReward({found:gifts.slice(0,7).map(g=>g[0])}));
+assert(hasReward({found:gifts.map(g=>g[0])}));
 
 const source=fs.readFileSync(path.join(__dirname,'../christmas-pack.js'),'utf8');
 function setup(date, route='/index.html', local=new Map(), session=new Map(), blocked=false) {
@@ -49,6 +52,7 @@ function setup(date, route='/index.html', local=new Map(), session=new Map(), bl
     history:{replaceState(_,__,href){location.href=href}},
     setTimeout(fn,delay){timers.set(++nextTimer,{fn,delay});return nextTimer},clearTimeout:id=>timers.delete(id)});
   return {api:window.ZapmanChristmas,body,find,local,session,location,cards,
+    confettiCount:()=>nodes.filter(n=>n.className==='christmas-confetti'&&!n.removed).length,
     flushWelcome(){for(const[id,timer]of [...timers])if(timer.delay===0){timers.delete(id);timer.fn()}},
     date(value){clock=value;events.get('focus')()},
     giftButtons:()=>document.querySelectorAll('[data-christmas-gift]'),
@@ -110,4 +114,46 @@ const welcomeStorage=app.local; app=setup('2026-12-02T12:00:00','/index.html',we
 assert(!app.find('christmas-welcome'),'The live welcome appears once per Christmas season.');
 app.date('2027-12-01T00:00:00'); app.flushWelcome(); assert(app.find('christmas-welcome').open);
 app.date('2028-01-01T00:00:00'); assert(!app.find('christmas-welcome').open,'The greeting also closes at seasonal expiry.');
-console.log('Passed 24 feature rewards, all eight presents, one-time collection, cross-page saving, makeovers/toggles/palettes, preview isolation, legacy Day 1 reward, exact January expiry and blocked storage.');
+
+// Finish the actual hunt across the picker and all five game pages.
+function finishHunt(preview=false) {
+  const local=new Map(), session=new Map(), date=preview?'2026-11-30T12:00:00':'2026-12-01T12:00:00';
+  let hunt=setup(date,'/index.html',local,session); hunt.api.unlock(1,{preview});
+  while(hunt.giftButtons().length)hunt.clickGift();
+  let total=3;
+  for(const [,folder,type]of gifts)if(type==='game') {
+    hunt=setup(date,`/games/${folder}/index.html${preview?'?christmasPreview=2026':''}`,local,session);
+    assert(!hunt.body.classList.contains('christmas-golden'),'Seven presents are not enough.');
+    hunt.clickGift(); total++;
+    assert.equal(hunt.body.classList.contains('christmas-golden'),total===8);
+  }
+  assert(hunt.confettiCount()>0,'The last present celebrates without waiting for Door 22.');
+  assert(!hunt.find('christmas-reward'),'An active game is not interrupted by the reward dialog.');
+  const saved=JSON.parse((preview?session:local).get(preview?'zapman-christmas-preview-2026':'zapman-christmas-2026'));
+  assert.deepEqual(saved.unlocked,[1],'The bonus never unlocks future calendar doors.');
+  assert(!saved.rewardCelebrated);
+  hunt=setup(date,'/index.html'+(preview?'?christmasPreview=2026':''),local,session);
+  hunt.flushWelcome(); assert(hunt.find('christmas-reward').open);
+  assert(hunt.find('christmas-reward').innerHTML.includes('Golden Christmas unlocked!'));
+  hunt.find('christmas-reward').close(); hunt.flushWelcome();
+  if(hunt.find('christmas-welcome')?.open){hunt.find('christmas-welcome').close();hunt.flushWelcome()}
+  return {hunt,local,session,date};
+}
+let completed=finishHunt(); app=completed.hunt;
+assert(app.find('christmas-pack-button').textContent.includes('Present Champion'));
+app.api.showPanel();
+app.find('christmas-pack-panel').events.change({target:{id:'christmas-golden-toggle',dataset:{},checked:false}});
+assert(!app.body.classList.contains('christmas-golden')); assert(app.find('christmas-pack-button').classList.contains('is-champion'));
+app=setup(completed.date,'/index.html',completed.local,completed.session); app.flushWelcome();
+assert(!app.body.classList.contains('christmas-golden'),'The reward preference survives reload.');
+assert(!app.find('christmas-reward'),'The unlock dialog does not repeat after reload.');
+app.api.showPanel();app.find('christmas-pack-panel').events.change({target:{id:'christmas-golden-toggle',dataset:{},checked:true}});
+assert(app.body.classList.contains('christmas-golden'));
+app.date('2027-01-01T00:00:00');assert(!app.body.classList.contains('christmas-golden'));
+completed=finishHunt(true); app=completed.hunt;
+assert.equal(completed.local.size,0,'A completed preview hunt never writes live rewards.');
+app.date('2026-12-01T00:00:00');assert(!app.body.classList.contains('christmas-golden'));
+const legacy={year:2026,unlocked:[1],found:gifts.map(g=>g[0])};
+app=setup('2026-12-02T12:00:00','/index.html',new Map([['zapman-christmas-2026',JSON.stringify(legacy)]]));
+assert(app.body.classList.contains('christmas-golden'),'An already completed hunt receives the new reward.');
+console.log('Passed seasonal features, eight-present reward gating, full hunts across six pages, instant celebration, saved champion badge/theme controls, one-time reward dialog, legacy progress, preview isolation and January expiry.');

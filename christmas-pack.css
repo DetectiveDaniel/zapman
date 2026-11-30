@@ -86,6 +86,17 @@ body.mobile-mode #christmas-pack-panel { width:min(420px,calc(100vw - 24px)); }
 #christmas-pack-panel button { min-height:44px; padding:8px 13px; border:1px solid #e6c574; border-radius:8px; background:#f6e1b3; color:#123c3c; font:700 15px Arial,sans-serif; cursor:pointer; margin:4px 5px 4px 0; }
 .christmas-panel-top { display:flex; justify-content:space-between; align-items:center; gap:12px; color:#edcd85; font-size:13px; letter-spacing:.08em; }
 .christmas-hunt { background:#fff3cf; padding:16px; border-radius:12px; color:#153b36; margin:20px 0; }
+.christmas-bonus { padding:18px; margin:20px 0; border:2px solid #efd27d; border-radius:12px; background:#342d18; color:#fff0bf; }
+.christmas-bonus label { display:flex; align-items:center; gap:10px; margin:12px 0; }
+.christmas-bonus input { width:22px; height:22px; accent-color:#e1bd56; }
+#christmas-pack-button.is-champion { border-color:#ffe28c; box-shadow:0 0 18px #e8bd6755; }
+#christmas-reward { width:min(470px,calc(100vw - 28px)); max-height:calc(100dvh - 28px); overflow:auto; margin:auto; padding:28px; border:3px solid #ffda76; border-radius:18px; background:#251d39; color:#fff5d4; text-align:center; font:16px/1.5 Arial,sans-serif; box-shadow:0 0 45px #f1c75a44; }
+#christmas-reward::backdrop { background:#100d24dc; }
+#christmas-reward h1 { margin:12px 0; font-size:30px; line-height:1.15; color:#ffdf8b; }
+.christmas-reward-trophy { display:block; font-size:64px; line-height:1.2; }
+.christmas-reward-eyebrow { font-size:12px; letter-spacing:.12em; color:#e9cc87; }
+#christmas-reward button { min-height:48px; padding:10px 24px; border:2px solid #fff0b5; border-radius:8px; background:#efd17e; color:#352541; font:700 16px Arial,sans-serif; cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+#christmas-reward button:focus-visible { outline:3px solid #fff; outline-offset:4px; }
 .christmas-feature-list { display:grid; gap:8px; }
 .christmas-feature { display:flex; align-items:center; gap:12px; padding:11px 12px; border:1px solid #6e8b72; border-radius:8px; background:#ffffff08; }
 .christmas-feature input { width:21px; height:21px; flex:0 0 21px; accent-color:#d7b868; }
@@ -103,6 +114,13 @@ body[data-christmas-makeover="gingerbread"] #zapman-advent { background-color:#5
 body[data-christmas-makeover="gingerbread"] #zapman-advent .advent-door:not(.is-open):not(.is-locked) { background:#a26536; border-color:#fff1d4; }
 body[data-christmas-makeover="midnight"] #zapman-advent { background-color:#211b48; border-color:#b9a5e4; }
 body[data-christmas-makeover="midnight"] #zapman-advent .advent-door:not(.is-open):not(.is-locked) { background:#494078; border-color:#b9a5e4; }
+/* The hunt reward is independent of dated door rewards and preserves chosen skins. */
+body.christmas-pack.christmas-golden { --christmas-bg:#21192f; --christmas-card:#745527; --christmas-card-alt:#4e3d64; --christmas-gold:#ffe097; --christmas-ink:#fff5d9; }
+body.christmas-golden #zapman-advent { background-color:#251d39; border-color:#ffe097; }
+body.christmas-golden #zapman-advent .advent-header h1 { color:#ffe097; }
+body.christmas-golden #zapman-advent .advent-door:not(.is-open):not(.is-locked) { background:#745527; border-color:#ffe097; }
+body.christmas-golden #zapman-advent .advent-door.is-open { background:#ffe5a5; }
+body.christmas-golden .picker-card { box-shadow:4px 4px #100d24,0 0 12px #f5d27444 !important; }
 .christmas-confetti { position:fixed; z-index:2147483646; inset:0; overflow:hidden; pointer-events:none; }
 .christmas-confetti i { position:absolute; width:9px; height:14px; left:calc(var(--i) * 4.2%); top:45%; background:#efc65d; animation:christmas-confetti 1.6s ease-out both; animation-delay:calc(var(--i) * .008s); }
 .christmas-confetti i:nth-child(3n) { background:#e75f6c; }
