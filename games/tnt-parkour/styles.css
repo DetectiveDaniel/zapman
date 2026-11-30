@@ -22,6 +22,8 @@ body {
     linear-gradient(#4ea2d7 0 46%, #7fcf45 46% 72%, #c41f1f 72% 100%);
 }
 
+body.cloud-city { background: linear-gradient(#6099e5, #b5dcff 65%, #ede1ff); }
+
 .game-shell {
   width: min(100vw, 1120px);
   position: relative;

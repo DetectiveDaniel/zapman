@@ -14,7 +14,8 @@
   const menuButton = document.querySelector("#menuButton");
   const W = canvas.width, H = canvas.height, TAU = Math.PI * 2;
   const keys = new Set();
-  const colors = ["#d8ff3e", "#ff735e", "#69d9ff", "#d79afa", "#fff2be"];
+  const colors = ["#d8ff3e", "#ff735e", "#69d9ff", "#d79afa", "#fff2be", "#ff93bc", "#00d6b4", "#ffb040",
+    "#a2adff", "#ff5ab6", "#53e98e", "#ffe24e", "#e977ff", "#e8ffff", "#ef3d43", "#4388ff"];
   const tracks = [
     { name: "Seaside Sprint", description: "Wide bends · coastal circuit", ground: "#5fa951", sky: "#81d5ee", road: "#687775", width: 116, laps: 3, pace: 145,
       points: [[1280, 620], [1280, 290], [1100, 160], [500, 160], [170, 280], [150, 610], [340, 850], [880, 850], [1120, 770]] },
@@ -23,6 +24,17 @@
     { name: "Sunset Speedway", description: "Fast straights · figure-eight bends", ground: "#a08758", sky: "#f4b181", road: "#655b58", width: 118, laps: 3, pace: 155,
       points: [[1320, 600], [1280, 260], [1060, 150], [860, 250], [660, 470], [420, 730], [180, 740], [130, 520], [250, 220], [440, 190], [650, 340], [850, 650], [1080, 850], [1300, 800]] },
   ];
+  if (!carMode) tracks.push(
+    { name: "Pinecrest Grand Loop", description: "Forest bends · rolling straights", ground: "#477b53", sky: "#b2deeb", road: "#536760",
+      width: 160, laps: 3, pace: 148, riders: 10, gridColumns: 3,
+      points: [[2220, 1020], [2220, 580], [2180, 300], [1920, 165], [1500, 180], [1100, 370], [800, 340], [480, 175], [230, 360], [220, 810], [390, 1200], [760, 1430], [1190, 1380], [1480, 1120], [1760, 1160], [2010, 1450], [2220, 1380]] },
+    { name: "Harbour Grand Prix", description: "Waterfront straights · sweeping corners", ground: "#527e82", sky: "#92dce9", road: "#455e68",
+      width: 174, laps: 3, pace: 153, riders: 12, gridColumns: 3,
+      points: [[2590, 1100], [2590, 580], [2360, 250], [1940, 180], [1530, 260], [1280, 520], [1020, 545], [790, 280], [420, 210], [185, 430], [200, 910], [455, 1120], [810, 1030], [1090, 1190], [1120, 1520], [1430, 1660], [1720, 1500], [1860, 1210], [2160, 1320], [2410, 1620], [2590, 1520]] },
+    { name: "Canyon Endurance", description: "Desert hairpins · longest circuit", ground: "#ae8155", sky: "#efbc92", road: "#675956",
+      width: 192, laps: 3, pace: 155, riders: 16, gridColumns: 4,
+      points: [[3150, 1250], [3150, 720], [2940, 390], [2480, 245], [2180, 375], [2010, 745], [1730, 820], [1500, 520], [1210, 235], [770, 215], [340, 380], [200, 760], [360, 1130], [690, 1310], [1080, 1160], [1350, 1220], [1500, 1540], [1340, 1810], [1570, 2060], [1940, 1990], [2160, 1630], [2490, 1600], [2690, 1880], [3020, 1870], [3150, 1680]] },
+  );
   let selected = 0, track, racers = [], player, state = "menu", view = "overhead";
   let countdown = 3, elapsed = 0, lastTime = 0, finishCount = 0, finishTime = 0;
   let notice = "", noticeTime = 0, bestTimes = {};
@@ -50,7 +62,14 @@
       a.s = length; a.segment = Math.hypot(b.x - a.x, b.y - a.y);
       a.angle = Math.atan2(b.y - a.y, b.x - a.x); length += a.segment;
     }
-    return { ...definition, samples, length };
+    const padding = definition.width + 36;
+    const bounds = definition.riders ? {
+      left: Math.min(...samples.map(p => p.x)) - padding,
+      right: Math.max(...samples.map(p => p.x)) + padding,
+      top: Math.min(...samples.map(p => p.y)) - padding,
+      bottom: Math.max(...samples.map(p => p.y)) + padding,
+    } : { left: 0, right: 1480, top: 0, bottom: 1000 };
+    return { ...definition, samples, length, bounds, decorations: [] };
   }
   function atDistance(distance, lane = 0) {
     const s = wrap(distance, track.length), points = track.samples;
@@ -75,18 +94,32 @@
   }
   function renderChoices() {
     const choices = document.querySelector("#raceChoices");
+    choices.classList.toggle("expanded", !carMode);
     choices.innerHTML = tracks.map((circuit, i) => {
-      const points = circuit.points.map(([x, y]) => `${x / 32},${y / 24}`).join(" ");
+      const xs = circuit.points.map(([x]) => x), ys = circuit.points.map(([, y]) => y);
+      const left = Math.min(...xs), top = Math.min(...ys);
+      const scale = Math.min(40 / (Math.max(...xs) - left), 36 / (Math.max(...ys) - top));
+      const points = circuit.points.map(([x, y]) => `${4 + (x - left) * scale},${4 + (y - top) * scale}`).join(" ");
       const best = Number(bestTimes[i]);
-      return `<button type="button" class="race-choice" data-race="${i}" aria-pressed="${i === selected}"><svg viewBox="0 0 48 44" aria-hidden="true"><polygon points="${points}" fill="none" stroke="${i === selected ? '#d8ff3e' : '#92aeae'}" stroke-width="3" stroke-linejoin="round"/></svg><span><strong>${circuit.name}</strong><small>${circuit.laps} LAPS · ${circuit.description}</small>${best > 0 ? `<small>BEST ${timeText(best)}</small>` : ''}</span></button>`;
+      return `<button type="button" class="race-choice" data-race="${i}" aria-pressed="${i === selected}"><svg viewBox="0 0 48 44" aria-hidden="true"><polygon points="${points}" fill="none" stroke="${i === selected ? '#d8ff3e' : '#92aeae'}" stroke-width="3" stroke-linejoin="round"/></svg><span><strong>${circuit.name}</strong><small>${circuit.laps} LAPS · ${circuit.riders || 5} ${carMode ? "CARS" : "RIDERS"}</small><small>${circuit.description}</small>${best > 0 ? `<small>BEST ${timeText(best)}</small>` : ''}</span></button>`;
     }).join("");
   }
   function startRace() {
     track = makeTrack(tracks[selected]);
-    racers = colors.map((color, i) => {
-      const distance = -28 - Math.floor(i / 2) * 42, position = atDistance(distance, i % 2 ? -19 : 19);
-      return { ...position, color, speed: 0, distance, progress: distance, previousS: wrap(distance, track.length), checkpoint: 0, lap: 0, boost: 100, bump: 0, place: 0, ai: i > 0, lane: i % 2 ? -19 : 19, name: i === 0 ? "YOU" : ["", "RUBY", "SKY", "VIOLET", "FINN"][i] };
+    const columns = track.gridColumns || 2;
+    racers = colors.slice(0, track.riders || 5).map((color, i) => {
+      const distance = -28 - Math.floor(i / columns) * (track.riders ? 52 : 42);
+      const lane = ((columns - 1) / 2 - i % columns) * 38;
+      const position = atDistance(distance, lane);
+      return { ...position, color, speed: 0, distance, progress: distance, previousS: wrap(distance, track.length), checkpoint: 0, lap: 0, boost: 100, bump: 0, place: 0, lane };
     });
+    const { left, right, top, bottom } = track.bounds;
+    const sceneryCount = track.riders ? Math.round((right - left) * (bottom - top) / 20000) : 70;
+    for (let i = 0; i < sceneryCount; i++) {
+      const x = left + (i * 239 + 70) % (right - left - 20);
+      const y = top + (i * 131 + 45) % (bottom - top - 40);
+      if (nearest(x, y).distance >= track.width) track.decorations.push({ x, y });
+    }
     player = racers[0]; state = "countdown"; countdown = 3; elapsed = 0; finishCount = 0; finishTime = 0;
     notice = ""; keys.clear(); menu.hidden = true; overlay.hidden = true;
     pauseButton.disabled = false; pauseButton.textContent = "Pause"; menuButton.disabled = false;
@@ -174,7 +207,8 @@
     const steering = Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft"));
     player.angle += steering * 2.55 * clamp(Math.abs(player.speed) / 65, 0, 1) * (player.speed < 0 ? -1 : 1) * dt;
     player.x += Math.cos(player.angle) * player.speed * dt; player.y += Math.sin(player.angle) * player.speed * dt;
-    player.x = clamp(player.x, 30, 1450); player.y = clamp(player.y, 30, 980);
+    player.x = clamp(player.x, track.bounds.left + 30, track.bounds.right - 30);
+    player.y = clamp(player.y, track.bounds.top + 30, track.bounds.bottom - 20);
     player.bump = Math.max(0, player.bump - dt);
     racers.slice(1).forEach((racer, i) => {
       if (racer.place) return;
@@ -183,7 +217,8 @@
       racer.speed = track.pace * (carMode ? 1.22 : 1) * (1 - Math.min(.32, bend * .35)) + Math.sin(elapsed * .7 + i * 2) * 8;
       racer.distance += racer.speed * dt;
       Object.assign(racer, atDistance(racer.distance, racer.lane + Math.sin(elapsed + i) * 3));
-      updateProgress(racer, nearest(racer.x, racer.y));
+      // AI follows a known point on the circuit, so it does not need a road search.
+      updateProgress(racer, { s: wrap(racer.distance, track.length), distance: Math.abs(racer.lane) });
       const dx = player.x - racer.x, dy = player.y - racer.y, distance = Math.hypot(dx, dy);
       if (distance < 22 && player.bump <= 0) {
         player.speed *= .68; player.bump = .65;
@@ -232,19 +267,26 @@
     ctx.restore(); if (label) text(label, x, y - 25 * scale, 12, color, "center");
   }
   function drawOverhead() {
-    const scale = .59, ox = (W - 1480 * scale) / 2, oy = (H - 1000 * scale) / 2 + 20;
+    const scale = track.riders ? .69 : .59;
+    const { left, right, top, bottom } = track.bounds;
+    const ox = track.riders ? clamp(W / 2 - player.x * scale, W - right * scale, -left * scale) : (W - 1480 * scale) / 2;
+    const oy = track.riders ? clamp(H / 2 - player.y * scale, H - bottom * scale, -top * scale) : (H - 1000 * scale) / 2 + 20;
     ctx.fillStyle = track.ground; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.translate(ox, oy); ctx.scale(scale, scale);
     if (selected === 0) {
       ctx.fillStyle = "#398ca9"; ctx.fillRect(10, 20, 1470, 95); ctx.fillStyle = "#a9dbc7"; ctx.fillRect(10, 104, 1470, 12);
     }
-    for (let i = 0; i < 70; i++) {
-      const x = (i * 239 + 70) % 1460, y = (i * 131 + 45) % 960;
-      if (nearest(x, y).distance < track.width) continue;
+    if (selected === 4) {
+      ctx.fillStyle = "#3888a5"; ctx.fillRect(left, top, right - left, 118);
+      ctx.fillStyle = "#b7c7b6"; ctx.fillRect(left, top + 118, right - left, 12);
+    }
+    for (const { x, y } of track.decorations) {
       if (selected === 1) {
         ctx.fillStyle = "#18262b"; ctx.fillRect(x, y, 45, 38); ctx.fillStyle = "#829190"; ctx.fillRect(x - 4, y - 6, 38, 30); ctx.fillStyle = "#f4ce70"; ctx.fillRect(x + 2, y, 6, 7); ctx.fillRect(x + 17, y, 6, 7);
       } else {
-        ctx.fillStyle = "#244d39"; ctx.fillRect(x, y, 16, 20); ctx.fillStyle = selected === 0 ? "#397b43" : "#635740"; ctx.fillRect(x - 10, y - 13, 36, 30);
+        ctx.fillStyle = "#244d39"; ctx.fillRect(x, y, 16, 20);
+        ctx.fillStyle = selected === 0 || selected === 3 ? "#397b43" : selected === 4 ? "#41636a" : "#635740";
+        ctx.fillRect(x - 10, y - 13, 36, 30);
       }
     }
     ctx.lineJoin = "round"; ctx.lineCap = "round";
@@ -268,6 +310,7 @@
     }
     ctx.restore(); racers.slice().sort((a, b) => a.y - b.y).forEach(racer => bicycle(racer.x, racer.y, racer.angle, racer.color, 1.2, racer === player ? "YOU ↓" : ""));
     ctx.restore();
+    if (track.riders) drawMinimap();
   }
   function project(x, y, height = 0) {
     const dx = x - player.x, dy = y - player.y;
@@ -305,7 +348,7 @@
     ctx.fillStyle = track.sky; ctx.fillRect(0, 0, W, 240);
     ctx.fillStyle = selected === 2 ? "#fff0b5" : "#f4fcff";
     for (let i = 0; i < 5; i++) { const x = wrap(i * 240 - player.angle * 90, 1100) - 70; ctx.fillRect(x, 85 + (i % 2) * 40, 85, 16); ctx.fillRect(x + 20, 70 + (i % 2) * 40, 42, 18); }
-    ctx.fillStyle = selected === 0 ? "#4299bd" : selected === 1 ? "#536d77" : "#9a765c"; ctx.fillRect(0, 195, W, 40);
+    ctx.fillStyle = selected === 0 || selected === 4 ? "#4299bd" : selected === 1 ? "#536d77" : "#9a765c"; ctx.fillRect(0, 195, W, 40);
     ctx.fillStyle = track.ground; ctx.fillRect(0, 235, W, H - 235);
     const strips = [], nearestPoint = nearest(player.x, player.y);
     // Project the real circuit around the player's camera, including bends and other riders.
@@ -318,16 +361,27 @@
       strips.push({ outer: [outerA[0], outerB[0], outerB[1], outerA[1]], road: [a[0], b[0], b[1], a[1]], depth: project(p.x, p.y).forward, stripe: Math.floor((nearestPoint.s + s) / 75) % 2 === 0 });
     }
     strips.sort((a, b) => b.depth - a.depth).forEach(strip => {
-      poly(strip.outer, strip.stripe ? "#f8f4e7" : "#f36c48"); poly(strip.road, strip.stripe ? track.road : selected === 1 ? "#444d50" : "#63706b");
+      poly(strip.outer, strip.stripe ? "#f8f4e7" : "#f36c48"); poly(strip.road, strip.stripe || track.riders ? track.road : selected === 1 ? "#444d50" : "#63706b");
     });
     const projected = racers.slice(1).map(racer => ({ racer, point: project(racer.x, racer.y) })).filter(({ point }) => point.forward > 125 && point.forward < 1600).sort((a, b) => b.point.forward - a.point.forward);
     projected.forEach(({ racer, point }) => drawChaseBike(point.x, point.y, racer.color, clamp(point.scale * .6, .1, 2)));
     drawChaseBike(W / 2, 553, player.color, 1.65, (Number(keys.has("ArrowRight")) - Number(keys.has("ArrowLeft"))) * 4);
-    // Handlebar view always includes a live minimap to help navigate sharp turns.
+    drawMinimap();
+  }
+  function drawMinimap() {
+    const { left, right, top, bottom } = track.bounds;
+    const width = right - left, height = bottom - top;
+    const scale = Math.min(156 / width, 104 / height);
     ctx.fillStyle = "#10272bda"; ctx.fillRect(W - 190, 86, 174, 132);
-    ctx.save(); ctx.translate(W - 181, 92); ctx.scale(.11, .11);
-    roadPath(); ctx.strokeStyle = "#a2b6aa"; ctx.lineWidth = 24; ctx.stroke();
-    racers.forEach(racer => { ctx.fillStyle = racer.color; ctx.fillRect(racer.x - 22, racer.y - 22, 44, 44); }); ctx.restore();
+    ctx.save();
+    ctx.translate(W - 103 - width * scale / 2 - left * scale, 92 + (104 - height * scale) / 2 - top * scale);
+    ctx.scale(scale, scale);
+    roadPath(); ctx.strokeStyle = "#a2b6aa"; ctx.lineWidth = 2 / scale; ctx.stroke();
+    for (const racer of [...racers.slice(1), player]) {
+      const size = (racer === player ? 5 : 3) / scale;
+      ctx.fillStyle = racer.color; ctx.fillRect(racer.x - size / 2, racer.y - size / 2, size, size);
+    }
+    ctx.restore();
     text("CIRCUIT", W - 103, 208, 10, "#d8ff3e", "center");
   }
   function rank() {
@@ -335,7 +389,7 @@
   }
   function drawHud() {
     ctx.fillStyle = "#10272be8"; ctx.fillRect(16, 14, W - 32, 56);
-    text(`${player.place || rank()} / 5`, 32, 48, 29, "#d8ff3e");
+    text(`${player.place || rank()} / ${racers.length}`, 32, 48, 29, "#d8ff3e");
     text(timeText(state === "finished" ? finishTime : elapsed), W / 2, 48, 27, "#f8f4e7", "center");
     text(`LAP ${Math.min(track.laps, player.lap + 1)} / ${track.laps}`, W - 32, 48, 25, "#f8f4e7", "right");
     ctx.fillStyle = "#10272be8"; ctx.fillRect(16, H - 45, 260, 30);

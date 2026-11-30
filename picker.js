@@ -47,7 +47,7 @@ const gameLibrary = [
     preview: "games/bye-cycle/menu-cars.svg",
     theme: "#10272b",
     accent: "#d8ff3e",
-    summary: "Leave the cars behind! Race a bicycle against four riders on Seaside Sprint, City Switchbacks or Sunset Speedway. Use the arrow keys to ride, Space to boost, and A to switch between overhead and behind-the-bike perspectives.",
+    summary: "Race across six bicycle circuits, including three larger tracks with grids of 10, 12 and 16 riders. Use the arrow keys to ride, Space to boost, and A to switch between overhead and behind-the-bike views.",
   },
   {
     folder: "detective-mission",
@@ -285,7 +285,7 @@ const gameLibrary = [
     preview: "assets/game-previews/tnt-parkour.png",
     theme: "#2f2f2f",
     accent: "#ff5a1f",
-    summary: "A hand-drawn style parkour game based on the sketch.",
+    summary: "Cross four parkour levels, from TNT hazards and a dungeon to Shark Bay and Cloud City. Level 4 has springs, bouncy cloud platforms and stationary white cloud men that fire cloud clumps when you get close. Reach the crossed flags to win.",
   },
   {
     folder: "turbo-lane",
@@ -299,6 +299,7 @@ const gameLibrary = [
 
 gameLibrary.sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || a.title.localeCompare(b.title, "en", { numeric: true, sensitivity: "base", ignorePunctuation: true }));
 const displaySettings = window.ZapmanDisplay;
+const phoneIcon = '<svg class="picker-phone-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5.5" y="1.5" width="13" height="21" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="8" y="6" width="8" height="12" rx="1"/><path d="M10 4h4" stroke="currentColor" stroke-linecap="round"/><circle cx="12" cy="20" r="1"/></svg>';
 const gearIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.6 2.3-2 .9-2.1-.9-2 3.4 1.8 1.6-.2 2.2L3 13l2 3.5 2.3-.6 1.8 1.3.4 2.4h4l.6-2.3 2-.9 2.1.9 2-3.4-1.8-1.6.2-2.2 1.7-1.5-2-3.5-2.3.6-1.8-1.3L14 2h-4Zm2 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>';
 const settingsDialog = document.createElement("dialog");
 settingsDialog.id = "displaySettings";
@@ -429,7 +430,7 @@ function showRootMobileGame() {
 function gameUrl(path) {
   const url = new URL(displaySettings.withSettings(path));
   if (mobileModeEnabled) url.searchParams.set("mobile", "1");
-  return url.href;
+  return window.ZapmanChristmas ? window.ZapmanChristmas.withSettings(url.href) : url.href;
 }
 
 function cleanTitle(text) {
@@ -581,8 +582,9 @@ function renderLibrary() {
           <input id="gameSearch" type="search" value="${escapeAttribute(searchQuery)}" placeholder="Search games..." autocomplete="off" spellcheck="false">
           <button class="picker-search-clear" type="button" data-picker-action="clear-search" aria-label="Clear search">&times;</button>
         </div>
-        <button class="picker-toolbar-button" type="button" data-picker-action="mobile-mode" aria-pressed="${mobileModeEnabled}"><span>Mobile</span><strong class="mobile-mode-state">${mobileModeEnabled ? "On" : "Off"}</strong></button>
+        <button class="picker-toolbar-button" type="button" data-picker-action="mobile-mode" aria-pressed="${mobileModeEnabled}">${phoneIcon}<span>Mobile</span><strong class="mobile-mode-state">${mobileModeEnabled ? "On" : "Off"}</strong></button>
         <button class="picker-toolbar-button" type="button" data-educational-mode aria-pressed="false">Educational mode</button>
+        <button class="picker-toolbar-button" type="button" data-advent-calendar>Try Advent Calendar!</button>
         <div id="pickerProfile" class="picker-profile-slot"></div>
       </nav>
       <div class="picker-library-head">
@@ -594,7 +596,7 @@ function renderLibrary() {
       <p id="gameSearchStatus" class="picker-search-status" role="status" aria-live="polite"></p>
       <div class="picker-grid">
         ${gameLibrary.map((game, index) => `
-          <button class="picker-card" type="button" data-game-index="${index}" data-search-text="${escapeAttribute(`${game.title} ${game.folder} ${game.summary}`.toLowerCase())}" aria-label="Open ${game.title}">
+          <button class="picker-card" type="button" data-game-index="${index}" data-game-folder="${game.folder}" data-search-text="${escapeAttribute(`${game.title} ${game.folder} ${game.summary}`.toLowerCase())}" aria-label="Open ${game.title}">
             ${displaySettings.get().declutter ? "" : `<span class="picker-card-art">${game.title.slice(0, 1)}</span>`}
             <strong>${game.title}</strong>
           </button>
@@ -604,6 +606,7 @@ function renderLibrary() {
     </section>
   `;
   window.ZapmanProfile?.mount(pickerRoot.querySelector("#pickerProfile"));
+  window.ZapmanAdvent?.mount(pickerRoot);
   applyGameSearch();
   applyMobileMode();
 }
@@ -635,6 +638,7 @@ function applyGameSearch() {
     : `${gameLibrary.length} games to choose from`;
   noResults.hidden = matchCount !== 0;
   clearButton.hidden = !query;
+  window.ZapmanChristmas?.mount();
 }
 
 function renderDetail() {

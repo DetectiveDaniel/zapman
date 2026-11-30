@@ -23,6 +23,7 @@ const particles = [];
 const bullets = [];
 const bombs = [];
 const sprays = [];
+const cloudClumps = [];
 const enemies = [];
 const tnts = [];
 const warningSigns = [];
@@ -130,9 +131,32 @@ function setupLevelTwo() {
 }
 
 function setupLevel() {
+  document.body.classList.toggle("cloud-city", currentLevel === 4);
   if (currentLevel === 1) setupLevelOne();
   else if (currentLevel === 2) setupLevelTwo();
-  else setupLevelThree();
+  else if (currentLevel === 3) setupLevelThree();
+  else setupLevelFour();
+}
+
+function setupLevelFour() {
+  rect(0, 560, 300, 70, "start");
+  for (const [x, y, width] of [
+    [360, 510, 215], [595, 465, 205], [1190, 410, 225],
+    [1430, 355, 230], [1675, 385, 185], [2250, 370, 225],
+    [2495, 320, 220], [2735, 370, 225], [3340, 355, 225],
+    [3580, 300, 235], [3830, 330, 205]
+  ]) rect(x, y, width, 32, "cloud");
+  for (const [x, y, width] of [[800, 460, 340], [1840, 410, 350], [2940, 410, 340], [4010, 370, 360]]) {
+    rect(x, y, width, 28, "sky-roof");
+  }
+  for (const [x, y] of [[220, 500], [1060, 400], [2120, 350], [3210, 350]]) {
+    springs.push({ x, y, w: 34, h: 60 });
+  }
+  for (const [x, y] of [[990, 402], [2010, 352], [3100, 352], [4160, 312]]) {
+    enemies.push({ x, y, w: 46, h: 58, type: "cloud-man", hp: 6, maxHp: 6,
+      alive: true, hurt: 0, cloudTimer: .8, firing: 0 });
+  }
+  finish = { x: 4290, y: 230, w: 44, h: 140 };
 }
 
 function setupLevelThree() {
@@ -194,6 +218,7 @@ function setStatus(text) {
 }
 
 function enemyLabel(enemy) {
+  if (enemy.type === "cloud-man") return "Cloud man";
   if (enemy.type === "doctor") return "Evil doctor";
   if (enemy.type === "bomber") return "Bomber";
   return "Knife enemy";
@@ -208,6 +233,7 @@ function clearLevel() {
   bullets.length = 0;
   bombs.length = 0;
   sprays.length = 0;
+  cloudClumps.length = 0;
   enemies.length = 0;
   tnts.length = 0;
   warningSigns.length = 0;
@@ -238,7 +264,12 @@ function startNextLevel(level) {
   cameraX = 0;
   tntDialog.classList.add("hidden");
   setupLevel();
-  setStatus(level === 2 ? "LEVEL 2: Dungeon danger! Avoid the evil doctors' death spray." : "LEVEL 3: Shark bay! Metal is solid for 3s, then gone for 3s. Wait on the wooden docks.");
+  const introductions = {
+    2: "LEVEL 2: Dungeon danger! Avoid the evil doctors' death spray.",
+    3: "LEVEL 3: Shark bay! Metal is solid for 3s, then gone for 3s. Wait on the wooden docks.",
+    4: "LEVEL 4: CLOUD CITY! Clouds bounce you. Springs launch you higher. Dodge the cloud men's clumps!"
+  };
+  setStatus(introductions[level]);
 }
 
 function winGame() {
@@ -255,6 +286,8 @@ function skipLevel() {
     startLevelTwo();
   } else if (currentLevel === 2) {
     startLevelThree();
+  } else if (currentLevel === 3) {
+    startNextLevel(4);
   } else if (!won) {
     winGame();
   }
@@ -388,8 +421,14 @@ function resolveSolids(entity) {
     const prevLeft = entity.x - entity.vx;
     if (prevBottom <= solid.y) {
       entity.y = solid.y - entity.h;
-      entity.vy = 0;
-      entity.onGround = true;
+      if (solid.type === "cloud" && entity === player) {
+        entity.vy = -14.5;
+        entity.onGround = false;
+        solid.bouncePulse = .32;
+      } else {
+        entity.vy = 0;
+        entity.onGround = true;
+      }
     } else if (prevTop >= solid.y + solid.h) {
       entity.y = solid.y + solid.h;
       entity.vy = 0;
@@ -413,6 +452,10 @@ function update(dt) {
     burst(player.x + 120 + Math.random() * 300, 120 + Math.random() * 180, ["#fb2d5b", "#ffd166", "#06d6a0", "#4cc9f0"][Math.floor(Math.random() * 4)], 8);
   }
   if (currentLevel === 3 && !won) updateSeaHazards(dt);
+  if (currentLevel === 4 && !won) {
+    levelTime += dt;
+    solids.forEach(solid => { solid.bouncePulse = Math.max(0, (solid.bouncePulse || 0) - dt); });
+  }
 
   player.hurtCooldown = Math.max(0, player.hurtCooldown - dt);
   player.owTimer = Math.max(0, player.owTimer - dt);
@@ -431,8 +474,8 @@ function update(dt) {
   player.y += player.vy;
   resolveSolids(player);
   if (currentLevel === 3) player.x = Math.max(0, Math.min(3508, player.x));
-  if (player.y + player.h > lavaY) damagePlayer(1, currentLevel === 3 ? "Splash! Stay out of the shark water!" : "Hot lava took one heart!");
-  if (player.y > H + 140) damagePlayer(99, currentLevel === 3 ? "You sank into the bay. Press R to restart." : "You sank into the lava. Press R to restart.");
+  if (currentLevel !== 4 && player.y + player.h > lavaY) damagePlayer(1, currentLevel === 3 ? "Splash! Stay out of the shark water!" : "Hot lava took one heart!");
+  if (player.y > H + 140) damagePlayer(99, currentLevel === 4 ? "You fell out of Cloud City. Press R to restart." : currentLevel === 3 ? "You sank into the bay. Press R to restart." : "You sank into the lava. Press R to restart.");
   sharks.forEach(shark => {
     if (shark.y < lavaY && overlaps(player, sharkHitbox(shark))) damagePlayer(1, "A jumping shark hit you! Watch its repeating path.");
   });
@@ -473,6 +516,22 @@ function update(dt) {
   enemies.forEach((enemy) => {
     if (!enemy.alive) return;
     enemy.hurt = Math.max(0, enemy.hurt - dt);
+    if (enemy.type === "cloud-man") {
+      enemy.firing = Math.max(0, enemy.firing - dt);
+      const originX = enemy.x + enemy.w / 2, originY = enemy.y + 25;
+      const dx = player.x + player.w / 2 - originX, dy = player.y + player.h / 2 - originY;
+      const range = Math.hypot(dx, dy);
+      if (range > 350) { enemy.cloudTimer = .8; return; }
+      enemy.cloudTimer -= dt;
+      if (enemy.cloudTimer <= 0) {
+        enemy.cloudTimer = 1.8;
+        enemy.firing = .3;
+        const aimLength = Math.max(1, range);
+        cloudClumps.push({ x: originX - 14, y: originY - 10, w: 28, h: 20,
+          vx: dx / aimLength * 4.2, vy: dy / aimLength * 4.2, life: 2.4 });
+      }
+      return;
+    }
     const distance = player.x - enemy.x;
     if (enemy.type === "knife" && Math.abs(distance) < 190) {
       enemy.x += Math.sign(distance) * 1.25;
@@ -539,6 +598,18 @@ function update(dt) {
     }
   });
 
+  cloudClumps.forEach(clump => {
+    clump.x += clump.vx;
+    clump.y += clump.vy;
+    clump.life -= dt;
+    if (overlaps(clump, player)) {
+      clump.life = 0;
+      damagePlayer(1, "A cloud clump hit you! Bounce past the cloud men.");
+    } else if (solids.some(solid => solidActive(solid) && overlaps(clump, solid))) {
+      clump.life = 0;
+    }
+  });
+
   warningSigns.forEach((sign) => dropStone(sign, dt));
   stones.forEach((stone) => {
     stone.vy += gravity * 0.12;
@@ -567,6 +638,10 @@ function update(dt) {
       startLevelThree();
       return;
     }
+    if (currentLevel === 3) {
+      startNextLevel(4);
+      return;
+    }
     winGame();
   }
 
@@ -574,6 +649,7 @@ function update(dt) {
   bullets.splice(0, bullets.length, ...bullets.filter((b) => b.life > 0));
   bombs.splice(0, bombs.length, ...bombs.filter((b) => b.life > 0 && b.y < H + 120));
   sprays.splice(0, sprays.length, ...sprays.filter((s) => s.life > 0));
+  cloudClumps.splice(0, cloudClumps.length, ...cloudClumps.filter(clump => clump.life > 0));
   stones.splice(0, stones.length, ...stones.filter((s) => s.y < H + 120));
   particles.splice(0, particles.length, ...particles.filter((p) => p.life > 0));
 }
@@ -595,6 +671,16 @@ function drawMetalPlatform(solid) {
 }
 
 function drawPlatform(solid) {
+  if (solid.type === "cloud") { drawBouncyCloud(solid); return; }
+  if (solid.type === "sky-roof") {
+    ctx.fillStyle = "#dce8fb"; ctx.fillRect(solid.x + 12, solid.y + solid.h, solid.w - 24, 70);
+    ctx.fillStyle = "#8aa8d3";
+    for (let x = solid.x + 30; x < solid.x + solid.w - 32; x += 48) {
+      ctx.fillRect(x, solid.y + 44, 22, 30);
+      ctx.fillStyle = "#fff8cf"; ctx.fillRect(x + 4, solid.y + 48, 14, 20); ctx.fillStyle = "#8aa8d3";
+    }
+    for (let x = solid.x; x < solid.x + solid.w - 50; x += 105) drawPixelCloud(x, solid.y + 70, 1.35);
+  }
   if (solid.type === "metal") { drawMetalPlatform(solid); return; }
   if (solid.type === "dock") {
     ctx.fillStyle = "#61462e";
@@ -637,6 +723,7 @@ function drawPlatform(solid) {
 }
 
 function platformPalette(solid) {
+  if (solid.type === "sky-roof") return { light: "#fff4c4", mid: "#d9b9f4", dark: "#8d78bd", spark: "#ffffff" };
   if (solid.type === "dock") return { light: "#d9b780", mid: "#a67b4d", dark: "#61462e", spark: "#f5dca8" };
   if (solid.type === "start") {
     return { light: "#8cff7a", mid: "#35c85a", dark: "#188647", spark: "#d5ff80" };
@@ -981,6 +1068,82 @@ function drawPixelCloud(x, y, scale = 1) {
   ctx.fillRect(x + 30 * scale, y + 44 * scale, 42 * scale, 5 * scale);
 }
 
+function drawBouncyCloud(solid) {
+  const squash = Math.round(Math.sin((solid.bouncePulse || 0) / .32 * Math.PI) * 3) * 2;
+  const x = solid.x, y = solid.y + squash, w = solid.w;
+  ctx.fillStyle = "#668fc1";
+  ctx.fillRect(x + 12, y + 4, w - 24, 28);
+  ctx.fillRect(x, y + 12, w, 12);
+  ctx.fillStyle = "#d5ecff";
+  ctx.fillRect(x + 12, y + 8, w - 24, 20);
+  ctx.fillRect(x + 4, y + 12, w - 8, 12);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x + 8, y + 8, w - 16, 12);
+  for (let puff = 16; puff < w - 20; puff += 32) {
+    ctx.fillRect(x + puff, y, 24, 16);
+    ctx.fillRect(x + puff + 4, y - 4, 16, 8);
+  }
+  ctx.fillStyle = "#e8f8ff";
+  ctx.fillRect(x + 16, y + 20, w - 32, 4);
+  ctx.fillStyle = "#8ed9ef";
+  ctx.fillRect(x + 28, y + 28, w - 56, 4);
+}
+
+const cloudManPixels = [
+  ".....oooo.....",
+  "...oowwwwoo...",
+  "..owwwwwwwwo..",
+  ".owwwwwwwwwwo.",
+  ".owkkwwwkkwwo.",
+  ".owwkwwwkwwwo.",
+  "..owwwwwwwwo..",
+  "...owkkkwo....",
+  ".ooowwwwwooo..",
+  "owwowwwwwowwo.",
+  "owwowwwwwowwo.",
+  ".oowwwwwwwoo..",
+  "...owwwwwo....",
+  "...owwowwo....",
+  "...owwowwo....",
+  "...occoocco..."
+];
+
+function drawCloudMan(enemy) {
+  const colors = { o: "#6d8cbd", w: enemy.hurt > 0 ? "#cceaff" : "#ffffff", k: "#273854", c: "#c9e3fa" };
+  cloudManPixels.forEach((row, y) => [...row].forEach((pixel, x) => {
+    if (!colors[pixel]) return;
+    ctx.fillStyle = colors[pixel];
+    ctx.fillRect(enemy.x + x * 4 - 4, enemy.y + y * 3.5, 4, 3.5);
+  }));
+  if (enemy.cloudTimer < .35 || enemy.firing > 0) {
+    drawPixelCloud(enemy.x + (player.x < enemy.x ? -12 : 30), enemy.y + 20, .28);
+  }
+}
+
+function drawCloudCityBackground() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#6099e5"); sky.addColorStop(.6, "#b5dcff"); sky.addColorStop(1, "#ede1ff");
+  ctx.fillStyle = sky; ctx.fillRect(cameraX, 0, W, H);
+  ctx.fillStyle = "#fff9cf";
+  const sunX = cameraX + W - 205;
+  [28, 12, 4, 0, 0, 4, 12, 28].forEach((inset, row) => ctx.fillRect(sunX + inset, 56 + row * 12, 100 - inset * 2, 12));
+  for (let i = -1; i < 5; i++) {
+    const x = cameraX + i * 340 - (cameraX * .22) % 340;
+    const height = 95 + (i + 2) % 3 * 38;
+    ctx.fillStyle = "#b6b9e7"; ctx.fillRect(x + 55, 380 - height, 69, height);
+    ctx.fillStyle = "#dcd4f4"; ctx.fillRect(x + 133, 350 - height, 52, height + 30);
+    ctx.fillStyle = "#fff7cb";
+    for (let y = 400 - height; y < 365; y += 24) {
+      ctx.fillRect(x + 65, y, 10, 12); ctx.fillRect(x + 91, y, 10, 12);
+    }
+    drawPixelCloud(x + 38, 358, 1.7);
+    drawPixelCloud(x + 208, 120 + i % 2 * 40, .9);
+  }
+  ctx.fillStyle = "#ffffff80"; ctx.fillRect(cameraX, 584, W, H - 584);
+  ctx.fillStyle = "#ffffff"; ctx.font = `bold 26px ${pixelFont}`;
+  ctx.fillText("CLOUD CITY", cameraX + 30, 125);
+}
+
 function drawPixelBackground() {
   const sky = ctx.createLinearGradient(0, 0, 0, lavaY);
   sky.addColorStop(0, "#4ea2d7");
@@ -1261,7 +1424,9 @@ function draw() {
 
   if (currentLevel === 2) drawDungeonBackground();
   else if (currentLevel === 3) drawSharkBay();
+  else if (currentLevel === 4) drawCloudCityBackground();
   else drawPixelBackground();
+  if (currentLevel !== 4) {
   const lava = ctx.createLinearGradient(0, lavaY, 0, H);
   if (currentLevel === 3) {
     lava.addColorStop(0, "#93d9df"); lava.addColorStop(.2, "#338eaf"); lava.addColorStop(1, "#18506f");
@@ -1287,6 +1452,7 @@ function draw() {
   ctx.fillStyle = currentLevel === 3 ? "#55b4cc" : "#ff3d1f";
   for (let x = Math.floor(cameraX / 48) * 48; x < cameraX + W; x += 48) {
     ctx.fillRect(x + 12, lavaY + 14, 16, 8);
+  }
   }
 
   solids.filter(solidActive).forEach(drawPlatform);
@@ -1365,7 +1531,9 @@ function draw() {
 
   enemies.forEach((enemy) => {
     if (!enemy.alive) return;
-    if (enemy.type === "doctor") {
+    if (enemy.type === "cloud-man") {
+      drawCloudMan(enemy);
+    } else if (enemy.type === "doctor") {
       drawDoctorSprite(enemy.x, enemy.y, performance.now() + enemy.x, enemy.sprayTimer > 2.05 || enemy.sprayTimer < 0.45);
     } else if (enemy.type === "bomber") {
       drawBomberSprite(enemy.x, enemy.y, performance.now() + enemy.x, enemy.throwTimer > 4.55 || enemy.throwTimer < 0.6);
@@ -1393,6 +1561,10 @@ function draw() {
     ctx.fillRect(spray.x + 12, spray.y + 10, 18, 5);
     ctx.fillStyle = "#eaff9a";
     ctx.fillRect(spray.x + 2, spray.y + 2, 7, 4);
+  });
+
+  cloudClumps.forEach(clump => {
+    drawPixelCloud(clump.x - 3, clump.y - 9, .32);
   });
 
   bullets.forEach((bullet) => {
@@ -1450,7 +1622,7 @@ function draw() {
   }
 
   heartsEl.textContent = "♥".repeat(player.lives) + "♡".repeat(3 - player.lives);
-  document.querySelector("#levelIndicator").textContent = `LEVEL ${currentLevel} / 3`;
+  document.querySelector("#levelIndicator").textContent = currentLevel === 4 ? "LEVEL 4 / 4 · CLOUD CITY" : `LEVEL ${currentLevel} / 4`;
   const timer = document.querySelector("#platformTimer");
   timer.hidden = currentLevel !== 3;
   timer.textContent = `METAL ${seaPhase() < 3 ? "SOLID" : "HIDDEN"} · ${(3 - seaPhase() % 3).toFixed(1)}s`;

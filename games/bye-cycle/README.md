@@ -2,7 +2,7 @@
 
 A self-contained canvas bicycle racing game. Open `index.html` in a modern browser or choose **Bye!cycle** in the Zapman picker.
 
-Pick Seaside Sprint, City Switchbacks or Sunset Speedway. Race four computer-controlled bicycle riders, pass the course checkpoints in order, and complete three laps. The menu artwork is a jumble of cars; all racers are bicycles.
+Pick Seaside Sprint, City Switchbacks or Sunset Speedway for a five-rider race. Pinecrest Grand Loop, Harbour Grand Prix and Canyon Endurance have longer laps, wider roads and grids of 10, 12 and 16 riders, including you. The other riders are computer-controlled. Pass the checkpoints in order and complete three laps. The larger circuits follow you in overhead view and show a live minimap in both views.
 
 - Up arrow: pedal
 - Down arrow: brake, then reverse

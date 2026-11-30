@@ -37,6 +37,7 @@ html.zapman-huge-font .picker-toolbar .picker-search-box input { font-size: 1.6r
 .picker-toolbar .picker-search-clear { width: 30px; height: 30px; min-height: 30px; border: 0; background: transparent; color: inherit; font-size: 1.6rem; }
 .picker-settings-button, .picker-toolbar-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; padding: 10px 15px; border: 0; border-radius: 12px; background: var(--zapman-picker-accent); color: #000; font: 700 1rem "Franklin Gothic Medium", "Franklin Gothic", "Arial Narrow", Arial, sans-serif; }
 .picker-settings-button svg { width: 25px; height: 25px; fill: currentColor; }
+.picker-phone-icon { width: 22px; height: 22px; flex: none; fill: currentColor; }
 .picker-toolbar :is(button):hover { background: var(--zapman-picker-accent); }
 .picker-toolbar :is(button):focus-visible { outline: 3px solid #006ca8; outline-offset: 2px; }
 .picker-toolbar-button[aria-pressed="true"] { background: var(--zapman-picker-accent); box-shadow: inset 0 -3px #000; }

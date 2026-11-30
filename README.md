@@ -6,6 +6,14 @@ Open `index.html` to use the game picker. Hide 'n' Seek runs on the root page; o
 
 Every game has the same yellow **GO BACK** button in the top-left corner. It preserves display settings and Mobile Mode when returning to the picker, including from nested Cat Rescue versions. In Browny City's embedded car race, it returns to the garage.
 
+## Advent Calendar and Christmas Pack
+
+The picker’s Advent Calendar opens dated doors from 1–24 December. Door 1 unlocks a Christmas website theme and eight presents across the picker and selected games. Presents have large glowing **Collect!** buttons and the pack settings give location clues. Door 2 adds trees; Door 3 unlocks five selectable calendar makeovers. Later doors add snow, lights, decorations, website colours, a wish list, celebrations and a personal greeting. The **Christmas Pack** button manages unlocked extras and shows present-hunt clues and progress.
+
+Before December, **Try Advent Calendar!** previews every door. Preview features and collected presents use separate session progress; **End Christmas preview** restores the regular website. Live rewards and presents save on the device for the current year. Seasonal effects end automatically at midnight on 1 January, including pages left open overnight. Display preferences are preserved.
+
+A **Christmas is here!** welcome appears once each December in the picker. The preview has its own greeting and does not dismiss December’s welcome. The welcome waits for other dialogs to close.
+
 ## Games
 
 - Zapman (featured first: the robot city in Dimension 0012, The Rip in the Wardrobe on Earth in Dimension 0001, Rise of the Practiri in Dimension 3604, the thought machine in Dimension 0984, The Contestants in Dimension 3564, Out of the Flames in Dimension 6493, The Hysterics in a Roman colosseum, The Sea of Memories with slower movement and octopuses, Powerless with a jammed watch, invisible barriers and hostile Betterworlders, Cries of the Parasings with rainforest eagles after Sapphire repairs the watch, The Shadow Dimension with thick fog and chasing shadows, The Last Stand with punching attackers and five-second control rays after returning to Sapphire, and Level 13 The Waistlanders with cockroaches throwing TVs, books, toys, food and water bottles; includes friendly followers, Roman soldiers, watch combat and Skip Level)

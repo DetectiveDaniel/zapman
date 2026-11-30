@@ -1,0 +1,113 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const { features, gifts, fresh, sanitize, activeDays, grant, collect } = require('../christmas-pack.js');
+assert.equal(features.length,24); assert.equal(new Set(features.map(f=>f.title)).size,24);
+assert.equal(gifts.length,8);
+const original=fresh(2026); grant(original,3); assert.deepEqual(original.unlocked,[1,3]);
+assert(!grant(original,25)); assert(!grant(original,'1'));
+assert.deepEqual(activeDays(original,new Date(2026,10,30),null),[]);
+assert.deepEqual(activeDays(original,new Date(2026,10,30),2026),[1,3]);
+assert.deepEqual(activeDays(original,new Date(2026,11,31,23,59,59),null),[1,3]);
+assert.deepEqual(activeDays(original,new Date(2027,0,1),null),[]);
+assert.deepEqual(activeDays(original,new Date(2027,11,1),null),[]);
+assert(collect(original,gifts[0][0])); assert(!collect(original,gifts[0][0])); assert(!collect(original,'fake-gift'));
+const bad=sanitize({year:2026,unlocked:[1,1,99,'3'],disabled:[99,3],found:[gifts[0][0],gifts[0][0],'fake'],makeover:'<script>',palette:'bad',wishes:'x'.repeat(700)},2026);
+assert.deepEqual(bad.unlocked,[1]); assert.deepEqual(bad.disabled,[3]); assert.equal(bad.found.length,1);
+assert.equal(bad.makeover,'classic'); assert.equal(bad.palette,'evergreen'); assert.equal(bad.wishes.length,500);
+
+const source=fs.readFileSync(path.join(__dirname,'../christmas-pack.js'),'utf8');
+function setup(date, route='/index.html', local=new Map(), session=new Map(), blocked=false) {
+  let clock=date, nextTimer=0;
+  const timers=new Map(), events=new Map(), nodes=[];
+  function element(tag) {
+    const values=new Set();
+    const node={tagName:tag,dataset:{},children:[],attrs:{},hidden:false,style:{setProperty(){}},
+      classList:{toggle(name,on){on?values.add(name):values.delete(name)},add(name){values.add(name)},remove(name){values.delete(name)},contains:name=>values.has(name)},
+      setAttribute(name,value){this.attrs[name]=value},events:{},addEventListener(type,fn){this.events[type]=fn},
+      append(...children){for(const child of children){this.children.push(child);child.parentElement=this}},
+      remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(n=>n!==this);this.removed=true},
+      getBoundingClientRect:()=>({left:10,top:10,right:210,width:200}),
+      querySelector:()=>null,querySelectorAll:()=>[],focus(){this.focused=true},
+      showModal(){this.open=true},close(){this.open=false;this.events.close?.();events.get('document-close')?.()}
+    };
+    nodes.push(node); return node;
+  }
+  const body=element('body'), head=element('head'), grid=element('div'), cards=new Map(); body.append(grid);
+  for(const [,folder,type]of gifts)if(type==='picker') {const card=element('button');card.dataset.gameFolder=folder;grid.append(card);cards.set(folder,card);}
+  const find=id=>nodes.find(n=>n.id===id);
+  const document={currentScript:{src:'https://zapman.test/christmas-pack.js'},body,head,hidden:false,createElement:element,
+    querySelector(selector){if(selector==='dialog[open]')return nodes.find(n=>n.tagName==='dialog'&&n.open);const folder=selector.match(/data-game-folder="([^"]+)"/);return folder?cards.get(folder[1]):null},
+    querySelectorAll(selector){return selector==='[data-christmas-gift]'?nodes.filter(n=>n.dataset.christmasGift&&!n.removed):[]},
+    addEventListener:(type,fn)=>events.set('document-'+type,fn)};
+  const location=new URL('https://zapman.test'+route);
+  const storage=map=>({getItem(key){if(blocked)throw Error('Blocked');return map.get(key)??null},setItem(key,value){if(blocked)throw Error('Blocked');map.set(key,value)}});
+  const window={addEventListener:(type,fn)=>events.set(type,fn),localStorage:storage(local),sessionStorage:storage(session),matchMedia:()=>({matches:false})};
+  class Clock extends Date{constructor(...args){super(...(args.length?args:[clock]))}}
+  vm.runInNewContext(source,{window,document,location,Date:Clock,URL,localStorage:window.localStorage,sessionStorage:window.sessionStorage,
+    history:{replaceState(_,__,href){location.href=href}},
+    setTimeout(fn,delay){timers.set(++nextTimer,{fn,delay});return nextTimer},clearTimeout:id=>timers.delete(id)});
+  return {api:window.ZapmanChristmas,body,find,local,session,location,cards,
+    flushWelcome(){for(const[id,timer]of [...timers])if(timer.delay===0){timers.delete(id);timer.fn()}},
+    date(value){clock=value;events.get('focus')()},
+    giftButtons:()=>document.querySelectorAll('[data-christmas-gift]'),
+    clickGift(){const button=this.giftButtons()[0];button.events.click({preventDefault(){},stopPropagation(){}});return button}
+  };
+}
+let app=setup('2026-11-30T12:00:00');
+assert(app.find('christmas-pack-button').hidden); assert(!app.body.classList.contains('christmas-pack'));
+assert(app.api.unlock(1,{preview:true})); assert(app.body.classList.contains('christmas-pack'));
+assert.equal(app.location.searchParams.get('christmasPreview'),'2026');
+assert.equal(app.giftButtons().length,3); const found=app.clickGift(); assert(found.removed);
+assert.equal(app.giftButtons().length,2,'Found presents disappear immediately without replacements.');
+assert.equal(app.local.size,0,'Preview unlocks and collected gifts never write live December progress.');
+assert(app.session.has('zapman-christmas-preview-2026'));
+assert(new URL(app.api.withSettings('/games/tnt-parkour/index.html')).searchParams.has('christmasPreview'));
+app=setup('2026-11-30T12:00:00','/games/tnt-parkour/index.html?christmasPreview=2026',app.local,app.session);
+assert.equal(app.giftButtons().length,1); app.clickGift(); assert.equal(app.giftButtons().length,0);
+app.date('2026-12-01T00:00:00');
+assert(!app.body.classList.contains('christmas-pack'),'An open preview cannot leak unlocked extras into December.');
+assert(app.find('christmas-pack-button').hidden);
+assert(!app.api.unlock(3), 'The runtime also rejects a future-day reward.');
+assert(app.api.unlock(1)); assert(app.local.has('zapman-christmas-2026')); assert(app.body.classList.contains('christmas-pack'));
+assert(!new URL(app.api.withSettings('/index.html')).searchParams.has('christmasPreview'));
+app=setup('2026-12-03T12:00:00','/index.html',app.local,app.session);
+assert(app.body.classList.contains('christmas-pack'),'The pack survives a reload.');
+app.api.unlock(2); app.api.unlock(3); assert(app.body.classList.contains('christmas-day-2'));
+app.api.showPanel(); const panel=app.find('christmas-pack-panel');
+panel.events.change({target:{id:'christmas-makeover',dataset:{},value:'frost'}});
+assert.equal(app.body.dataset.christmasMakeover,'frost');
+panel.events.change({target:{dataset:{christmasToggle:'2'},checked:false}});
+assert(!app.body.classList.contains('christmas-day-2')); assert(app.body.classList.contains('christmas-pack'));
+app.date('2026-12-24T12:00:00'); for(let day=1;day<=24;day++)assert(app.api.unlock(day));
+assert(!app.find('christmas-snowglobe').hidden);
+panel.events.change({target:{id:'christmas-palette',dataset:{},value:'candy'}}); assert.equal(app.body.dataset.christmasPalette,'candy');
+panel.events.input({target:{id:'christmas-greeting',value:'<b>Hello!</b>'}});
+assert.equal(app.find('christmas-greeting-banner').textContent,'<b>Hello!</b>','Personal text is displayed as text, never HTML.');
+app.date('2027-01-01T00:00:00');
+assert(!app.body.classList.contains('christmas-pack')); assert(app.find('christmas-pack-button').hidden);
+assert(app.find('christmas-decorations').hidden); assert(app.find('christmas-greeting-banner').hidden);
+assert.equal(app.giftButtons().length,0); assert(!panel.open);
+app=setup('2026-12-01T12:00:00','/index.html',new Map([['zapman-advent-2026','[1]']]));
+assert(app.body.classList.contains('christmas-pack'),'Previously opened Door 1 gets its new reward.');
+app=setup('2026-12-02T12:00:00','/index.html',new Map(),new Map(),true);
+assert(app.api.unlock(1)); app.api.unlock(2); app.date('2026-12-02T13:00:00'); assert(app.body.classList.contains('christmas-day-2'));
+for(const [,folder,type]of gifts)if(type==='game') {
+  const game=setup('2026-12-02T12:00:00',`/games/${folder}/index.html`,new Map([['zapman-advent-2026','[1]']]));
+  assert.equal(game.giftButtons().length,1,folder+' has its own collectable present.');
+}
+app=setup('2026-11-30T12:00:00'); app.flushWelcome(); assert(!app.find('christmas-welcome'));
+app.api.unlock(1,{preview:true}); app.flushWelcome();
+assert(app.find('christmas-welcome').open); assert(app.find('christmas-welcome').innerHTML.includes('Christmas is here!'));
+assert.equal(app.local.size,0,'Preview welcome does not dismiss the real December greeting.');
+app.find('christmas-welcome').close(); app.flushWelcome(); assert(!app.find('christmas-welcome').open);
+app.date('2026-12-01T00:00:00'); app.api.showPanel(); app.flushWelcome();
+assert(!app.find('christmas-welcome').open,'The greeting waits while settings are open.');
+app.find('christmas-pack-panel').close(); app.flushWelcome(); assert(app.find('christmas-welcome').open);
+app.find('christmas-welcome').close(); app.flushWelcome();
+const welcomeStorage=app.local; app=setup('2026-12-02T12:00:00','/index.html',welcomeStorage); app.flushWelcome();
+assert(!app.find('christmas-welcome'),'The live welcome appears once per Christmas season.');
+app.date('2027-12-01T00:00:00'); app.flushWelcome(); assert(app.find('christmas-welcome').open);
+app.date('2028-01-01T00:00:00'); assert(!app.find('christmas-welcome').open,'The greeting also closes at seasonal expiry.');
+console.log('Passed 24 feature rewards, all eight presents, one-time collection, cross-page saving, makeovers/toggles/palettes, preview isolation, legacy Day 1 reward, exact January expiry and blocked storage.');

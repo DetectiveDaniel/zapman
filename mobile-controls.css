@@ -1,5 +1,15 @@
 #zapman-arrow-pad { position:fixed !important; left:12px !important; bottom:calc(12px + env(safe-area-inset-bottom,0px)) !important; z-index:2147483645 !important; display:grid !important; grid-template-columns:repeat(3,48px); grid-template-rows:repeat(2,48px); gap:5px; margin:0 !important; padding:7px; border:2px solid #161f2c; border-radius:16px; background:#182233df; box-shadow:0 5px 18px #0005; touch-action:none; user-select:none; -webkit-user-select:none; }
 #zapman-arrow-pad[hidden] { display:none !important; }
+/* Prevent long-press selection without cancelling clicks, focus or input editing. */
+body.mobile-mode :is(button, [role="button"], [data-game-picker-back]),
+html.zapman-mobile-game :is(button, [role="button"], [data-game-picker-back]),
+#zapman-arrow-pad button {
+  user-select:none !important;
+  -webkit-user-select:none !important;
+  -webkit-touch-callout:none;
+}
+body.mobile-mode :is(button, [role="button"], [data-game-picker-back]),
+html.zapman-mobile-game :is(button, [role="button"], [data-game-picker-back]) { touch-action:manipulation; }
 #zapman-arrow-pad button { display:grid !important; place-items:center; width:48px !important; height:48px !important; min-height:48px !important; margin:0 !important; padding:0 !important; border:2px solid #151d2c !important; border-radius:9px !important; background:#fff1ac !important; color:#132332 !important; font:bold 27px/1 Arial,sans-serif !important; touch-action:none; cursor:pointer; }
 #zapman-arrow-pad [data-arrow=ArrowUp] { grid-column:2; grid-row:1; }
 #zapman-arrow-pad [data-arrow=ArrowLeft] { grid-column:1; grid-row:2; }
