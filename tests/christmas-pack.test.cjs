@@ -8,7 +8,9 @@ assert.equal(gifts.length,8);
 const original=fresh(2026); grant(original,3); assert.deepEqual(original.unlocked,[1,3]);
 assert(!grant(original,25)); assert(!grant(original,'1'));
 assert.deepEqual(activeDays(original,new Date(2026,10,30),null),[]);
-assert.deepEqual(activeDays(original,new Date(2026,10,30),2026),[1,3]);
+assert.deepEqual(activeDays(original,new Date(2026,10,30),2026),[1]);
+assert.deepEqual(activeDays(original,new Date(2026,11,1),null),[1]);
+assert.deepEqual(activeDays(original,new Date(2026,11,3),null),[1,3]);
 assert.deepEqual(activeDays(original,new Date(2026,11,31,23,59,59),null),[1,3]);
 assert.deepEqual(activeDays(original,new Date(2027,0,1),null),[]);
 assert.deepEqual(activeDays(original,new Date(2027,11,1),null),[]);
@@ -62,6 +64,7 @@ function setup(date, route='/index.html', local=new Map(), session=new Map(), bl
 let app=setup('2026-11-30T12:00:00');
 assert(app.find('christmas-pack-button').hidden); assert(!app.body.classList.contains('christmas-pack'));
 assert(app.api.unlock(1,{preview:true})); assert(app.body.classList.contains('christmas-pack'));
+for(let day=2;day<=24;day++)assert(!app.api.unlock(day,{preview:true}), 'Future rewards cannot bypass preview locks.');
 assert.equal(app.location.searchParams.get('christmasPreview'),'2026');
 assert.equal(app.giftButtons().length,3); const found=app.clickGift(); assert(found.removed);
 assert.equal(app.giftButtons().length,2,'Found presents disappear immediately without replacements.');
@@ -95,6 +98,14 @@ assert(app.find('christmas-decorations').hidden); assert(app.find('christmas-gre
 assert.equal(app.giftButtons().length,0); assert(!panel.open);
 app=setup('2026-12-01T12:00:00','/index.html',new Map([['zapman-advent-2026','[1]']]));
 assert(app.body.classList.contains('christmas-pack'),'Previously opened Door 1 gets its new reward.');
+const futureSaved = new Map([['zapman-christmas-2026',JSON.stringify({year:2026,unlocked:[1,2,3,24]})]]);
+app=setup('2026-12-01T12:00:00','/index.html',futureSaved);
+assert(!app.body.classList.contains('christmas-day-2'), 'Saved future rewards cannot activate early.');
+app.api.showPanel(); assert(app.find('christmas-pack-panel').innerHTML.includes('data-christmas-toggle="2" disabled'));
+app.date('2026-12-02T00:00:00');
+assert(app.body.classList.contains('christmas-day-2')); assert(!app.body.classList.contains('christmas-day-3'));
+app=setup('2026-11-30T12:00:00','/index.html?christmasPreview=2026',new Map(),new Map([['zapman-christmas-preview-2026',JSON.stringify({year:2026,unlocked:[1,2,3,24]})]]));
+assert(!app.body.classList.contains('christmas-day-2'), 'Old all-door preview progress follows the new locks.');
 app=setup('2026-12-02T12:00:00','/index.html',new Map(),new Map(),true);
 assert(app.api.unlock(1)); app.api.unlock(2); app.date('2026-12-02T13:00:00'); assert(app.body.classList.contains('christmas-day-2'));
 for(const [,folder,type]of gifts)if(type==='game') {

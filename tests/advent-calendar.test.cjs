@@ -72,21 +72,30 @@ let app = setup('2026-11-27T12:00:00');
 assert.equal(app.trigger.textContent, 'Try Advent Calendar!');
 app.open();
 assert(app.dialog.open); assert.equal(app.dialog.children.length, 24);
-for (let day = 1; day <= 24; day++) { app.choose(day); assert(app.day(day).classList.contains('is-open')); assert(app.copy().length > 20); }
-assert.equal(app.rewards.length, 24); assert(app.rewards.every(reward => reward.preview));
-assert.deepEqual(app.rewards.map(reward => reward.day), Array.from({ length:24 }, (_, i) => i + 1));
-assert.equal(app.stored.size, 0, 'Trying every preview door never saves December progress.');
+app.choose(1); assert(app.day(1).classList.contains('is-open'));
+for (let day = 2; day <= 24; day++) {
+  assert.equal(app.day(day).attrs['aria-disabled'], 'true');
+  app.choose(day); assert(!app.day(day).classList.contains('is-open'));
+  assert(app.copy().includes(`${day} December`));
+}
+assert.equal(app.rewards.length, 1); assert(app.rewards[0].preview);
+assert.equal(app.stored.size, 0, 'Day 1 preview never saves December progress.');
 app.close(); assert(app.trigger.focused, 'Closing returns keyboard focus to the launcher.');
 app.open(); assert(!app.day(24).classList.contains('is-open'), 'Reopening preview starts fresh.');
-app.close();
+app.choose(1);
 app.setDate('2026-12-01T00:00:01');
 assert.equal(app.trigger.textContent, 'Advent Calendar!', 'The button switches automatically at the December boundary.');
-app.open();
+assert(!app.day(1).classList.contains('is-open'), 'An open preview switches to separate live December progress.');
 assert.equal(app.day(1).attrs['aria-disabled'], 'false');
 assert.equal(app.day(2).attrs['aria-disabled'], 'true');
 app.choose(24); assert(!app.day(24).classList.contains('is-open')); assert(app.copy().includes('24 December'));
-assert.equal(app.rewards.length, 24, 'A locked door cannot grant a feature.');
+assert.equal(app.rewards.length, 2, 'A locked door cannot grant a feature, even across the preview boundary.');
 app.choose(1); assert.deepEqual(JSON.parse(app.stored.get('zapman-advent-2026')), [1]);
+app.setDate('2026-12-02T00:00:01');
+assert.equal(app.day(1).attrs['aria-disabled'], 'false', 'Earlier doors stay available.');
+assert.equal(app.day(2).attrs['aria-disabled'], 'false', 'Day 2 unlocks at the next midnight without reopening.');
+assert.equal(app.day(3).attrs['aria-disabled'], 'true');
+app.choose(2); assert(app.day(2).classList.contains('is-open'));
 app.close(); app.open(); assert(app.day(1).classList.contains('is-open'));
 const saved = app.stored;
 app = setup('2026-12-03T12:00:00', saved); app.open();
@@ -102,4 +111,14 @@ app = setup('2026-12-05T12:00:00', new Map([['zapman-advent-2026', '{broken']]))
 assert(app.day(5).classList.contains('is-open'), 'Corrupt saved data does not stop the calendar.');
 app = setup('2026-12-05T12:00:00', new Map(), true); app.open(); app.choose(5); app.close(); app.open();
 assert(app.day(5).classList.contains('is-open'), 'Blocked storage retains progress for the current visit.');
-console.log('Passed all 24 preview doors, preview isolation, December midnight switch, date locks, catch-up, saving/reload, year rollover, corrupt/blocked storage and focus return.');
+app = setup('2026-12-01T12:00:00'); app.open();
+for (let today = 1; today <= 24; today++) {
+  app.setDate(`2026-12-${String(today).padStart(2, '0')}T00:00:01`);
+  for (let day = 1; day <= 24; day++) assert.equal(app.day(day).attrs['aria-disabled'], String(day > today));
+  app.choose(today); assert(app.day(today).classList.contains('is-open')); assert(app.copy().length > 20);
+}
+assert.deepEqual(app.rewards.map(reward => reward.day), Array.from({ length:24 }, (_, i) => i + 1));
+app = setup('2026-12-01T12:00:00', new Map([['zapman-advent-2026','[1,2,24]']])); app.open();
+assert(!app.day(2).classList.contains('is-open'), 'Saved future doors still stay locked.');
+assert.equal(app.nodes.get('#advent-count').textContent, '1 / 24 doors opened');
+console.log('Passed Day 1 preview, all 24 daily unlocks, preview isolation, open-calendar midnight switch, future saved-door locks, catch-up, saving/reload, year rollover, corrupt/blocked storage and focus return.');

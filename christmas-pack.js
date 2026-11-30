@@ -64,7 +64,7 @@
     const live = date.getMonth() === 11 && date.getFullYear() === state.year;
     const trial = date.getMonth() < 11 && date.getFullYear() === previewYear && state.year === previewYear;
     if ((!live && !trial) || !state.unlocked.includes(1) || state.disabled.includes(1)) return [];
-    return state.unlocked.filter(day => !state.disabled.includes(day));
+    return state.unlocked.filter(day => day <= (trial ? 1 : date.getDate()) && !state.disabled.includes(day));
   }
   function grant(state, day) {
     if (!Number.isInteger(day) || day < 1 || day > 24) return false;
@@ -248,6 +248,7 @@
     const date = now();
     if (!Number.isInteger(day) || day < 1 || day > 24) return false;
     if (options.preview && date.getMonth() < 11) {
+      if (day !== 1) return false;
       if (!previewYear) {
         previewYear = date.getFullYear();
         state = sanitize(read('sessionStorage', `zapman-christmas-preview-${previewYear}`), previewYear);
@@ -259,6 +260,11 @@
     grant(state, day); save(); refresh();
     announce(`${features[day - 1].title} unlocked${previewYear ? ' in preview' : ''}! Use the Christmas Pack button to choose your extras.`); burst();
     return true;
+  }
+  function isUnlocked(day) {
+    const date = now();
+    const limit = date.getMonth() === 11 ? date.getDate() : previewYear === date.getFullYear() ? 1 : 0;
+    return day <= limit && state.unlocked.includes(day);
   }
   function showPanel() {
     if (!panel) {
@@ -277,7 +283,7 @@
         const target = event.target;
         if (target.dataset.christmasToggle) {
           const day = Number(target.dataset.christmasToggle);
-          if (!state.unlocked.includes(day)) return;
+          if (!isUnlocked(day)) return;
           state.disabled = target.checked ? state.disabled.filter(n => n !== day) : [...new Set([...state.disabled, day])];
         }
         if (target.id === 'christmas-makeover' && active.includes(3) && makeovers.includes(target.value)) state.makeover = target.value;
@@ -302,7 +308,7 @@
       ${active.includes(14) ? '<label class="christmas-choice">Website colours<select id="christmas-palette"><option value="evergreen">Evergreen</option><option value="frost">Frost Blue</option><option value="candy">Candy Pink</option></select></label>' : ''}
       ${active.includes(19) ? '<label class="christmas-choice">My wish list<textarea id="christmas-wishes" maxlength="500" rows="4" placeholder="Write your Christmas wishes here…"></textarea></label>' : ''}
       ${active.includes(24) ? '<label class="christmas-choice">My Christmas greeting<input id="christmas-greeting" maxlength="100" placeholder="Merry Christmas from Zapman!"></label>' : ''}
-      <div class="christmas-feature-list">${features.map(feature => `<label class="christmas-feature ${state.unlocked.includes(feature.day) ? '' : 'is-locked'}"><input type="checkbox" data-christmas-toggle="${feature.day}" ${state.unlocked.includes(feature.day) ? '' : 'disabled'} ${state.unlocked.includes(feature.day) && !state.disabled.includes(feature.day) ? 'checked' : ''}><span>${featureArt(feature)} ${feature.title}</span><small>${state.unlocked.includes(feature.day) ? 'Unlocked' : 'Open door ' + feature.day}</small></label>`).join('')}</div>
+      <div class="christmas-feature-list">${features.map(feature => `<label class="christmas-feature ${isUnlocked(feature.day) ? '' : 'is-locked'}"><input type="checkbox" data-christmas-toggle="${feature.day}" ${isUnlocked(feature.day) ? '' : 'disabled'} ${isUnlocked(feature.day) && !state.disabled.includes(feature.day) ? 'checked' : ''}><span>${featureArt(feature)} ${feature.title}</span><small>${isUnlocked(feature.day) ? 'Unlocked' : 'Open door ' + feature.day}</small></label>`).join('')}</div>
       ${active.includes(22) ? '<button type="button" data-christmas-celebrate>Celebrate!</button>' : ''}
       ${previewYear ? '<button type="button" data-christmas-exit-preview>End Christmas preview</button>' : ''}`;
     for (const [id, value] of [['christmas-makeover', state.makeover], ['christmas-palette', state.palette], ['christmas-wishes', state.wishes], ['christmas-greeting', state.greeting]]) {
