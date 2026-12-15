@@ -17,6 +17,7 @@ const WORLD = { width: 2200, height: 1400 };
 const DRAGON_LENGTH = 36;
 const DRAGON_SEGMENTS = 12;
 const DRAGON_MIN_SEGMENTS = 3;
+const ROYAL_DRAGON_LEVEL = 6;
 const TAU = Math.PI * 2;
 const rivalColors = ["#ff6b4a", "#ffd23f", "#5c9dff", "#f267c8", "#a96cff", "#ff9f38", "#55d6d2"];
 const keys = new Set();
@@ -39,6 +40,9 @@ let shake = 0;
 let transformationTimer = 0;
 let dragonLevel = 0;
 let nextLevelTimer = 0;
+let selectedRival = null;
+
+const cheatEnabled = key => window.ZapmanDisplay?.get()[key] === true;
 
 function resize() {
   const rect = canvas.getBoundingClientRect();
@@ -118,6 +122,7 @@ function spawnRival(index) {
 }
 
 function resetGame() {
+  selectedRival = null;
   dragonLevel = 0;
   nextLevelTimer = 0;
   player = makeSnake({
@@ -207,13 +212,40 @@ function updateHud() {
   const length = Math.min(player?.points.length || 8, DRAGON_LENGTH);
   const dragonLength = player?.points.length || 0;
   lengthValue.textContent = player?.dragon
-    ? `DRAGON L${dragonLevel} • ${dragonLength} LONG`
+    ? `${player.royal ? "ROYAL " : ""}DRAGON L${dragonLevel} • ${dragonLength} LONG`
     : `${length} / ${DRAGON_LENGTH}`;
   scoreValue.textContent = score.toLocaleString();
   growthBar.style.width = player?.dragon
     ? `${Math.min(100, dragonLength / (DRAGON_SEGMENTS + dragonLevel * 7) * 100)}%`
     : `${(length / DRAGON_LENGTH) * 100}%`;
   boostFill.style.width = `${boost}%`;
+}
+
+function closestSegment(rival, point) {
+  let closest = rival.points[0];
+  let nearest = Infinity;
+  for (const segment of rival.points) {
+    const separation = distance(segment, point);
+    if (separation < nearest) {
+      nearest = separation;
+      closest = segment;
+    }
+  }
+  return closest;
+}
+
+function selectRivalAt(screenX, screenY) {
+  selectedRival = null;
+  const point = { x: screenX + camera.x - viewWidth / 2, y: screenY + camera.y - viewHeight / 2 };
+  let nearest = Infinity;
+  for (const rival of rivals) {
+    if (rival.dead) continue;
+    const separation = distance(closestSegment(rival, point), point);
+    if (separation <= rival.radius + 5 && separation < nearest) {
+      nearest = separation;
+      selectedRival = rival;
+    }
+  }
 }
 
 function steerPlayer(dt) {
@@ -227,6 +259,9 @@ function steerPlayer(dt) {
 
   if (dx || dy) {
     player.targetAngle = Math.atan2(dy, dx);
+  } else if (selectedRival && !selectedRival.dead && cheatEnabled("targeting")) {
+    const aim = closestSegment(selectedRival, head);
+    player.targetAngle = Math.atan2(aim.y - head.y, aim.x - head.x);
   } else if (pointer.active) {
     player.targetAngle = Math.atan2(pointer.y - viewHeight / 2, pointer.x - viewWidth / 2);
   }
@@ -302,7 +337,8 @@ function followBody(snake, dt) {
 function checkBites() {
   if (player.biteCooldown > 0) return;
   const head = player.points[0];
-  for (const rival of rivals) {
+  const targets = selectedRival && !selectedRival.dead && cheatEnabled("targeting") ? [selectedRival] : rivals;
+  for (const rival of targets) {
     if (rival.dead) continue;
     let hitIndex = -1;
     for (let i = 0; i < rival.points.length; i += 1) {
@@ -316,15 +352,17 @@ function checkBites() {
     player.biteCooldown = .28;
     rival.flash = 1;
     shake = 8;
-    const eaten = rival.points.splice(Math.max(0, rival.points.length - 1), 1)[0];
-    addSegment(player);
-    score += player.dragon ? 200 : 125;
+    const count = cheatEnabled("oneHitKills") ? Math.max(1, rival.points.length - 2) : 1;
+    const eaten = rival.points.splice(-count)[0];
+    for (let i = 0; i < count; i++) addSegment(player);
+    score += count * (player.dragon ? 200 : 125);
     burst(eaten.x, eaten.y, rival.color, 12);
-    floaters.push({ x: eaten.x, y: eaten.y, text: player.dragon ? "+1 DRAGON" : "+1 CIRCLE", life: 1 });
+    floaters.push({ x: eaten.x, y: eaten.y, text: `+${count} ${player.dragon ? "DRAGON" : count === 1 ? "CIRCLE" : "CIRCLES"}`, life: 1 });
 
     const defeatedRival = rival.points.length <= 2;
     if (defeatedRival) {
       rival.dead = true;
+      if (selectedRival === rival) selectedRival = null;
       score += 500;
       burst(rival.points[0].x, rival.points[0].y, rival.color, 28);
       if (!player.dragon) {
@@ -360,20 +398,27 @@ function queueNextDragonLevel() {
 function startNextDragonLevel() {
   dragonLevel += 1;
   nextLevelTimer = 0;
+  selectedRival = null;
+  if (dragonLevel === ROYAL_DRAGON_LEVEL) {
+    player.royal = true;
+    player.radius = 33;
+    player.spacing = 36;
+    burst(player.points[0].x, player.points[0].y, "#ffce53", 55);
+  }
   rivals = rivalColors.map((_, index) => spawnRival(index));
   player.invulnerable = 2;
   shake = 14;
   floaters.push({
     x: player.points[0].x,
     y: player.points[0].y + 65,
-    text: `DRAGON LEVEL ${dragonLevel}`,
+    text: dragonLevel === ROYAL_DRAGON_LEVEL ? "THE ROYAL DRAGON AWAKENS!" : `DRAGON LEVEL ${dragonLevel}`,
     life: 2.2
   });
   updateHud();
 }
 
 function checkRivalBites() {
-  if (!player.dragon || player.invulnerable > 0) return;
+  if (!player.dragon || player.invulnerable > 0 || cheatEnabled("invincibility")) return;
 
   for (const rival of rivals) {
     if (rival.dead || rival.biteCooldown > 0) continue;
@@ -548,11 +593,11 @@ function drawSnake(snake) {
     const p = worldToScreen(points[i]);
     const taper = Math.max(.58, 1 - i / points.length * .37);
     const radius = snake.radius * taper;
-    if (snake.dragon) drawDragonSegment(p.x, p.y, radius, i, points.length);
+    if (snake.dragon) drawDragonSegment(p.x, p.y, radius, i, snake.royal);
     else drawBodyCircle(p.x, p.y, radius, snake, i);
   }
 
-  if (snake.dragon) drawDragonHead(head.x, head.y, angle);
+  if (snake.dragon) drawDragonHead(head.x, head.y, angle, snake.royal);
   else drawSnakeHead(head.x, head.y, angle, snake);
 }
 
@@ -639,17 +684,17 @@ function drawSnakeHead(x, y, angle, snake) {
   ctx.restore();
 }
 
-function drawDragonSegment(x, y, radius, index) {
+function drawDragonSegment(x, y, radius, index, royal) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = "#102e3d";
+  ctx.fillStyle = royal ? "#3a2017" : "#102e3d";
   ctx.beginPath();
   ctx.arc(0, 0, radius + 4, 0, TAU);
   ctx.fill();
   const gradient = ctx.createLinearGradient(-radius, -radius, radius, radius);
-  gradient.addColorStop(0, index % 2 ? "#49d9f2" : "#2b87d3");
-  gradient.addColorStop(.55, "#08779e");
-  gradient.addColorStop(1, "#154368");
+  gradient.addColorStop(0, royal ? "#d69356" : index % 2 ? "#49d9f2" : "#2b87d3");
+  gradient.addColorStop(.55, royal ? "#a45c37" : "#08779e");
+  gradient.addColorStop(1, royal ? "#633822" : "#154368");
   ctx.fillStyle = gradient;
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, TAU);
@@ -664,6 +709,11 @@ function drawDragonSegment(x, y, radius, index) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  if (royal) {
+    drawDragonSpots(radius, index);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = "rgba(149,243,255,.65)";
   ctx.beginPath();
   ctx.moveTo(-radius * .5, 0);
@@ -675,11 +725,22 @@ function drawDragonSegment(x, y, radius, index) {
   ctx.restore();
 }
 
-function drawDragonHead(x, y, angle) {
+function drawDragonSpots(radius, phase) {
+  for (let i = 0; i < 4; i++) {
+    const angle = phase * .9 + i * TAU / 4;
+    ctx.fillStyle = i % 2 ? "#67391f" : "#7b462b";
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(angle) * radius * .54, Math.sin(angle) * radius * .53, radius * .18, radius * .11, angle, 0, TAU);
+    ctx.fill();
+  }
+}
+
+function drawDragonHead(x, y, angle, royal) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.fillStyle = "#102e3d";
+  if (royal) ctx.scale(1.43, 1.43);
+  ctx.fillStyle = royal ? "#3a2017" : "#102e3d";
   ctx.beginPath();
   ctx.moveTo(-24, -19);
   ctx.lineTo(19, -24);
@@ -692,9 +753,9 @@ function drawDragonHead(x, y, angle) {
   ctx.fill();
 
   const gradient = ctx.createLinearGradient(-20, -20, 35, 18);
-  gradient.addColorStop(0, "#36d5ed");
-  gradient.addColorStop(.5, "#1579bd");
-  gradient.addColorStop(1, "#173858");
+  gradient.addColorStop(0, royal ? "#ebad65" : "#36d5ed");
+  gradient.addColorStop(.5, royal ? "#ab6540" : "#1579bd");
+  gradient.addColorStop(1, royal ? "#66331f" : "#173858");
   ctx.fillStyle = gradient;
   ctx.beginPath();
   ctx.moveTo(-20, -15);
@@ -706,6 +767,8 @@ function drawDragonHead(x, y, angle) {
   ctx.lineTo(-20, 15);
   ctx.closePath();
   ctx.fill();
+
+  if (royal) drawDragonSpots(19, 2);
 
   ctx.fillStyle = "#ffbb40";
   ctx.strokeStyle = "#75421e";
@@ -731,6 +794,47 @@ function drawDragonHead(x, y, angle) {
     ctx.fill();
     ctx.fillStyle = "#fff3a5";
   }
+  ctx.restore();
+  if (royal) drawDragonCrown(x, y - 39);
+}
+
+function drawDragonCrown(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  const gold = ctx.createLinearGradient(0, -22, 0, 16);
+  gold.addColorStop(0, "#fff6a1");
+  gold.addColorStop(.54, "#ffc936");
+  gold.addColorStop(1, "#db7912");
+  ctx.fillStyle = gold;
+  ctx.strokeStyle = "#53301b";
+  ctx.lineWidth = 4;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(-24, 15); ctx.lineTo(-31, -17); ctx.lineTo(-13, -7);
+  ctx.lineTo(0, -26); ctx.lineTo(13, -7); ctx.lineTo(31, -17);
+  ctx.lineTo(24, 15); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#ffe17b";
+  ctx.fillRect(-20, 8, 40, 4);
+  ctx.fillStyle = "#d34849";
+  ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(6, 2); ctx.lineTo(0, 9); ctx.lineTo(-6, 2); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function drawTarget() {
+  if (state !== "playing" || !selectedRival || selectedRival.dead) return;
+  const { x, y } = worldToScreen(closestSegment(selectedRival, player.points[0]));
+  const r = selectedRival.radius + 9;
+  ctx.save();
+  ctx.strokeStyle = "#fff09b";
+  ctx.lineWidth = 3;
+  ctx.shadowColor = "#322114";
+  ctx.shadowBlur = 4;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
+  ctx.moveTo(x, y - r - 7); ctx.lineTo(x, y - r + 4);
+  ctx.moveTo(x, y + r - 4); ctx.lineTo(x, y + r + 7);
+  ctx.moveTo(x - r - 7, y); ctx.lineTo(x - r + 4, y);
+  ctx.moveTo(x + r - 4, y); ctx.lineTo(x + r + 7, y);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -797,7 +901,7 @@ function drawMinimap() {
     ctx.arc(x + rival.points[0].x / WORLD.width * width, y + rival.points[0].y / WORLD.height * height, 3, 0, TAU);
     ctx.fill();
   }
-  ctx.fillStyle = player.dragon ? "#44d7ed" : "#b9f23c";
+  ctx.fillStyle = player.royal ? "#ffce53" : player.dragon ? "#44d7ed" : "#b9f23c";
   ctx.beginPath();
   ctx.arc(x + player.points[0].x / WORLD.width * width, y + player.points[0].y / WORLD.height * height, 4.5, 0, TAU);
   ctx.fill();
@@ -828,6 +932,7 @@ function draw() {
   drawBackground();
   const ordered = [...rivals.filter(rival => !rival.dead), player].sort((a, b) => a.points[0].y - b.points[0].y);
   for (const snake of ordered) drawSnake(snake);
+  drawTarget();
   drawEffects();
   ctx.restore();
   drawMinimap();
@@ -852,6 +957,7 @@ window.addEventListener("resize", resize);
 window.addEventListener("keydown", event => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(event.code)) event.preventDefault();
   keys.add(event.code);
+  if (event.code === "Escape") selectedRival = null;
   if ((event.code === "Enter" || event.code === "Space") && state === "intro") startGame();
 });
 window.addEventListener("keyup", event => keys.delete(event.code));
@@ -860,8 +966,10 @@ canvas.addEventListener("pointermove", event => {
   pointer.active = true;
 });
 canvas.addEventListener("pointerdown", event => {
+  if (event.button !== 0) return;
   updatePointer(event);
   pointer.active = true;
+  if (state === "playing") selectRivalAt(pointer.x, pointer.y);
   const now = performance.now();
   if (now - pointer.lastTap < 320) pointer.boost = true;
   pointer.lastTap = now;

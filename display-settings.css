@@ -6,7 +6,7 @@ html.zapman-monochrome dialog::backdrop { background: #fff; }
 html.zapman-monochrome * { scrollbar-color: #000 #fff; }
 html.zapman-monochrome ::selection { color: #fff; background: #000; }
 html.zapman-monochrome .picker-shell, html.zapman-monochrome .picker-shell .picker-screen { background: #fff !important; }
-.picker-shell, .picker-shell :is(h1,h2,h3,p,span,strong,small,a,button,input,label,select,li), .display-settings-dialog, .display-settings-dialog :is(h1,h2,h3,p,span,strong,small,a,button,input,label,legend) { color: #000 !important; }
+.picker-shell, .picker-shell :is(h1,h2,h3,p,span,strong,small,a,button,input,label,select,li) { color: #000 !important; }
 html.zapman-lexie-font body, html.zapman-lexie-font body :is(h1,h2,h3,p,span,strong,small,a,button,input,label,select,li,time,legend,textarea,option) { font-family: "Zapman Lexie", Arial, sans-serif !important; letter-spacing: 0; }
 html.zapman-huge-font .picker-card strong { font-size: 1.85rem; line-height: 1.35; }
 html.zapman-huge-font .picker-shell :is(p,input,button), html.zapman-huge-font #displaySettings :is(button,p,legend,label), html.zapman-huge-font .panel :is(button,p) { font-size: 1.5rem; line-height: 1.4; }
@@ -47,29 +47,6 @@ html.zapman-huge-font .picker-toolbar .picker-search-box input { font-size: 1.6r
 .picker-library .picker-search-status { margin: 0 auto 22px; width: min(1500px, 100%); color: var(--zapman-picker-ink); }
 .picker-settings-shortcut { position: absolute; top: 24px; right: 28px; z-index: 2; }
 body.picker-active > .vip-button { display: none; }
-.display-settings-dialog { width: min(400px, calc(100vw - 28px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 12px; color: #000; background: #eee; font-family: "Franklin Gothic Medium", "Franklin Gothic", "Arial Narrow", Arial, sans-serif; box-shadow: 0 18px 80px #0005; overflow: auto; }
-.display-settings-dialog::backdrop { background: #0008; }
-.display-settings-header { display: flex; align-items: center; justify-content: space-between; padding: 16px; background: #fff; border-bottom: 1px solid #d4dce2; }
-.display-settings-header h2 { font-size: 19px; margin: 0; }
-.display-settings-header button { min-height: 38px; width: 38px; padding: 0; border: 0; border-radius: 8px; font: 24px "Franklin Gothic Medium", "Franklin Gothic", "Arial Narrow", Arial, sans-serif; background: #eee; color: #111; }
-.display-settings-body { margin: 10px; background: #fff; border-radius: 6px; overflow: hidden; }
-.display-settings-body h3 { margin: 0; padding: 16px; font: 900 14px "Franklin Gothic Medium", "Franklin Gothic", "Arial Narrow", Arial, sans-serif; letter-spacing: .3px; }
-.display-settings-body h3:last-of-type { border-top: 2px solid #111; }
-.display-setting-row { width: 100%; min-height: 46px; border: 0; border-top: 1px solid #c7d6df; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 18px; background: #fff; color: #000; font: 16px "Franklin Gothic Medium", "Franklin Gothic", "Arial Narrow", Arial, sans-serif; text-align: left; }
-.display-setting-row:hover { background: #eff7fb; }
-.display-setting-row:focus-visible { outline: 3px solid #006ca8; outline-offset: -3px; }
-.display-setting-row .setting-state { color: #000; font-size: 14px; font-weight: 700; flex-shrink: 0; }
-.display-setting-row[aria-pressed="true"] .setting-state { color: #000; }
-html.zapman-huge-font .display-setting-row .setting-state { font-size: 1.2rem; }
-.display-setting-row.scheme-row { background: var(--zapman-picker-accent); color: #000; }
-.scheme-sample { width: 24px; height: 20px; border: 2px solid #000; display: inline-block; vertical-align: middle; margin-right: 8px; background: var(--zapman-picker-bg); }
-.display-palette { display: grid; grid-template-columns: repeat(10, 24px); justify-content: center; gap: 8px; padding: 12px; margin: 0; border: 0; background: #f0f1f4; }
-.display-palette[hidden] { display: none; }
-.display-palette legend { width: 100%; grid-column: 1 / -1; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: #000; }
-.palette-choice { display: grid; place-items: center; width: 24px; height: 24px; min-height: 24px; padding: 0; border: 1px solid #000; border-radius: 50%; background: var(--swatch); color: #000; font-size: 0; }
-.palette-choice[aria-pressed="true"] { outline: 2px solid #000; outline-offset: 2px; }
-.palette-choice[aria-pressed="true"]::after { content: "✓"; font: 700 14px/1 "Franklin Gothic Medium", "Franklin Gothic", "Arial Narrow", Arial, sans-serif; color: #000; }
-.display-settings-footnote { margin: 12px 20px 18px; color: #000; font-size: 12px; line-height: 1.5; }
 .picker-countdown { position: relative; display: grid; place-items: center; width: min(280px, 70vw); aspect-ratio: 1; }
 .picker-countdown svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .picker-countdown circle { fill: none; stroke: currentColor; stroke-width: 7; opacity: .18; }

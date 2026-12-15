@@ -13,13 +13,15 @@
     ["Cream", "#f0d2b4"], ["Pale yellow", "#edf68b"], ["Apple", "#90f45d"], ["Leaf", "#39b754"],
     ["Teal", "#177d89"], ["Midnight blue", "#294888"], ["Ultraviolet", "#a400f0"],
   ];
-  const defaults = { scheme: 0, hugeFont: false, lexieFont: false, colorBlind: false, declutter: false, plainBackground: false, animatedCountdown: true };
-  const toggles = Object.keys(defaults).filter(key => key !== "scheme");
+  const cheats = ["targeting", "invincibility", "oneHitKills"];
+  const defaults = { scheme: 0, hugeFont: false, lexieFont: false, colorBlind: false, declutter: false, plainBackground: false, animatedCountdown: true, targeting: false, invincibility: false, oneHitKills: false };
+  const toggles = Object.keys(defaults).filter(key => key !== "scheme" && !cheats.includes(key));
   function normalize(value) {
     const result = { ...defaults };
     if (!value || typeof value !== "object") return result;
     if (Number.isInteger(value.scheme) && value.scheme >= 0 && value.scheme < palettes.length) result.scheme = value.scheme;
     toggles.forEach(key => { if (typeof value[key] === "boolean") result[key] = value[key]; });
+    cheats.forEach(key => { result[key] = value[key] === true; });
     return result;
   }
   function decode(value) {
@@ -29,7 +31,9 @@
   }
   let saved;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Defaults work without storage. */ }
-  let settings = decode(new URL(location.href).searchParams.get("display")) || normalize(saved);
+  const params = new URL(location.href).searchParams;
+  let settings = decode(params.get("display")) || normalize(saved);
+  cheats.forEach(key => { settings[key] = params.has(key) ? params.get(key) === "1" : saved?.[key] === true; });
   try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* File URLs still carry the settings. */ }
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet"; stylesheet.href = new URL("display-settings.css", scriptUrl).href; document.head.append(stylesheet);
@@ -65,12 +69,17 @@
     root.style.setProperty("--zapman-monochrome-filter", `url("${new URL("#zapman-black-white", location.href).href}")`);
   }
   function encode() { return `${settings.scheme}.${toggles.map(key => Number(settings[key])).join("")}`; }
+  function putSettings(url) {
+    url.searchParams.set("display", encode());
+    cheats.forEach(key => url.searchParams.set(key, settings[key] ? "1" : "0"));
+    return url;
+  }
   function updateUrl() {
-    const url = new URL(location.href); url.searchParams.set("display", encode());
+    const url = putSettings(new URL(location.href));
     try { history.replaceState({}, "", url.href); } catch { /* Some local-file browsers restrict history. */ }
   }
   function withSettings(href) {
-    const url = new URL(href, location.href); url.searchParams.set("display", encode()); return window.ZapmanEducation ? window.ZapmanEducation.withSettings(url.href) : url.href;
+    const url = putSettings(new URL(href, location.href)); return window.ZapmanEducation ? window.ZapmanEducation.withSettings(url.href) : url.href;
   }
   function notify() { apply(); window.dispatchEvent(new CustomEvent("zapman-display-change", { detail: { ...settings } })); }
   window.ZapmanDisplay = {

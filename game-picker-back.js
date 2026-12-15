@@ -5,16 +5,16 @@
     christmas.src = new URL('christmas-pack.js?v=daily-locks-8', sharedScriptUrl).href;
     document.body.append(christmas);
   }
-  const pickerUrl = new URL("index.html", sharedScriptUrl).href;
+  const pickerUrl = new URL("index.html?menu=games", sharedScriptUrl).href;
   const rootPage = new URL(".", window.location.href).href === new URL(".", sharedScriptUrl).href;
-  const faviconUrl = new URL("favicon.png", sharedScriptUrl).href;
+  const faviconUrl = new URL("favicon.svg", sharedScriptUrl).href;
   let favicon = document.querySelector('link[rel~="icon"]');
   if (!favicon) {
     favicon = document.createElement("link");
     favicon.rel = "icon";
-    favicon.type = "image/png";
     document.head.append(favicon);
   }
+  favicon.type = "image/svg+xml";
   favicon.href = faviconUrl;
 
   const mobileModeKey = "zapman-mobile-mode";

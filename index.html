@@ -4,16 +4,27 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Zapman Games</title>
-    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="apple-touch-icon" href="favicon.png">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="front-menu.css?v=now-fun">
+    <link rel="stylesheet" href="settings-layout.css">
     <link rel="stylesheet" href="advent-calendar.css?v=pixel-5">
-    <script src="display-settings.js"></script>
+    <script src="display-settings.js?v=cheats"></script>
     <script src="educational-questions.js"></script>
-    <script src="educational-mode.js"></script>
+    <script src="educational-mode.js?v=front-menu"></script>
   </head>
   <body>
     <div id="gamePicker" class="picker-shell" aria-label="Game picker"></div>
+
+    <dialog id="frontBackgroundDialog" class="front-background-dialog" aria-labelledby="frontBackgroundTitle">
+      <h2 id="frontBackgroundTitle">Menu background</h2>
+      <p class="front-background-accessibility" hidden>Your current display settings hide the menu artwork.</p>
+      <div class="front-background-options" role="group" aria-label="Background choices"></div>
+      <form method="dialog">
+        <button class="front-background-done" type="submit">Done</button>
+      </form>
+    </dialog>
 
     <dialog id="vipDialog" class="vip-dialog" aria-labelledby="vipTitle">
       <div id="vipContent"></div>
@@ -74,14 +85,14 @@
 
     <audio id="backgroundMusic" src="assets/hide-n-seek-theme.mp4" preload="auto" loop playsinline></audio>
 
-    <script src="profile.js"></script>
     <script id="zapman-christmas-script" src="christmas-pack.js?v=daily-locks-8"></script>
     <script src="advent-calendar.js?v=daily-locks-5"></script>
-    <script src="picker.js?v=christmas-2"></script>
+    <script src="tutorials.js"></script>
+    <script src="picker.js?v=now-fun"></script>
     <script src="arcade-audio.js"></script>
     <script src="game.js"></script>
     <script src="arcade-audio-adapters.js"></script>
-    <script src="game-picker-back.js?v=christmas-2026"></script>
+    <script src="game-picker-back.js?v=front-menu"></script>
     <script src="educational-adapters.js"></script>
 </body>
 </html>

@@ -1,0 +1,183 @@
+.picker-shell .picker-front {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(36px, 8vh, 94px);
+  padding: clamp(26px, 6vw, 90px) 18px max(90px, 10vh);
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 49%, #0617260a 16%, #0617258c 100%),
+    linear-gradient(180deg, #0c1c3d5c, #08192d12 45%, #0714249c),
+    #172640 var(--front-menu-scene, url("assets/zapman-front-menu.webp")) center / cover no-repeat;
+}
+
+.picker-front-heading {
+  display: grid;
+  justify-items: end;
+  max-width: 100%;
+}
+
+.picker-shell .picker-front .picker-front-title {
+  margin: 0;
+  color: #fff0ac !important;
+  font: 400 clamp(3.4rem, 12.4vw, 11rem)/.91 "Chewy", "Arial Rounded MT Bold", sans-serif;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+  -webkit-text-stroke: clamp(1px, .22vw, 3px) #482631;
+  paint-order: stroke fill;
+  text-shadow:
+    .012em .024em #e7a33e,
+    .024em .045em #e7a33e,
+    .036em .066em #c16d32,
+    .048em .087em #c16d32,
+    .060em .108em #824334,
+    .072em .129em #633436,
+    .084em .153em #382639,
+    .09em .18em .16em #071322ef;
+  transform: rotate(-4deg);
+}
+
+.picker-shell .picker-front .picker-front-splash {
+  margin: 0 .35em 0 0;
+  color: #ffe86c !important;
+  font: 400 clamp(1rem, 3.2vw, 2.15rem)/1.15 "Chewy", "Arial Rounded MT Bold", sans-serif;
+  -webkit-text-stroke: 2px #3b2536;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 5px #071322;
+  transform: rotate(-10deg);
+}
+
+.picker-front-actions {
+  display: grid;
+  gap: 15px;
+  width: min(100%, 340px);
+}
+
+.picker-shell .picker-front-actions button {
+  min-height: 62px;
+  padding: 12px 22px;
+  border: 2px solid #101827;
+  border-radius: 15px;
+  color: #1c202c !important;
+  font-family: inherit;
+  font-size: clamp(1.25rem, 2.3vw, 1.65rem);
+  font-weight: 900;
+  line-height: 1.1;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  background: linear-gradient(180deg, #fff096, #ffc756);
+  box-shadow: inset 0 1px #fff9c9, 0 5px #6b432c, 0 10px 24px #05101b99;
+  transition: transform .14s ease, filter .14s ease;
+}
+
+.picker-shell .picker-front-actions .front-settings {
+  color: #f4fcff !important;
+  background: linear-gradient(180deg, #234c62, #142e49);
+  border-color: #6aabb4;
+  box-shadow: inset 0 1px #b9edf04d, 0 5px #0c172c, 0 10px 24px #05101b99;
+}
+
+.picker-shell .picker-front-actions .front-background-button {
+  justify-self: center;
+  min-height: 44px;
+  padding: 8px 19px;
+  border-color: #b7d5db88;
+  border-radius: 24px;
+  color: #f4fcff !important;
+  font-size: 1rem;
+  background: #122337ed;
+  box-shadow: 0 4px 10px #05101b66;
+}
+
+.picker-front-actions button:hover { transform: translateY(-2px); filter: brightness(1.12); }
+.picker-front-actions button:active { transform: translateY(3px); }
+.picker-front-actions button:focus-visible { outline: 3px solid #fff5c1; outline-offset: 5px; }
+.settings-mode-label { display: inline-flex; align-items: center; gap: 8px; }
+
+.front-background-dialog {
+  width: min(calc(100% - 28px), 650px);
+  max-height: calc(100% - 28px);
+  padding: clamp(14px, 3.5vw, 27px);
+  border: 2px solid #79a6b3;
+  border-radius: 18px;
+  color: #f4fcff;
+  background: #122337;
+  box-shadow: 0 18px 70px #050b17bf;
+}
+
+.front-background-dialog::backdrop { background: #06131c70; }
+.front-background-dialog h2 { margin: 0 0 15px; font-size: 1.55rem; }
+.front-background-accessibility { margin: 0 0 15px; }
+.front-background-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.front-background-dialog button { font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation; user-select: none; }
+
+.front-background-option {
+  display: grid;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid #627e93;
+  border-radius: 10px;
+  color: #f4fcff;
+  background: #203850;
+}
+
+.front-background-option img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.front-background-option span { padding: 8px 6px 9px; }
+.front-background-option:hover { background: #2e4d6b; }
+.front-background-option[aria-pressed="true"] { border-color: #ffd569; color: #18202d; background: #ffd569; }
+.front-background-dialog button:focus-visible { outline: 2px solid #fff5c1; outline-offset: 3px; }
+
+.front-background-dialog form { margin-top: 16px; text-align: right; }
+.front-background-done {
+  min-height: 44px;
+  padding: 7px 19px;
+  border: 1px solid #79a6b3;
+  border-radius: 8px;
+  color: #f4fcff;
+  background: #234c62;
+}
+.front-background-done:hover { background: #366582; }
+
+html.zapman-plain-background .picker-shell .picker-front { background: #182733; }
+html.zapman-monochrome .picker-shell .picker-front { background: #fff; }
+html.zapman-monochrome .picker-shell .picker-front-title { color: #000 !important; -webkit-text-stroke: 0; text-shadow: none; }
+html.zapman-monochrome .picker-shell .picker-front-splash { color: #000 !important; -webkit-text-stroke: 0; text-shadow: none; }
+html.zapman-monochrome .picker-shell .picker-front-actions button { color: #000 !important; background: #fff; border-color: #000; box-shadow: 0 4px #000; }
+html.zapman-huge-font .front-background-dialog button { font-size: 1.5rem; }
+.picker-shell .picker-library .picker-toolbar { position: static; }
+
+body.mobile-mode .picker-shell.is-front-menu {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+
+@media (max-width: 700px) {
+  .picker-shell .picker-front { background-position: 56% center; }
+  .picker-front-actions { width: min(86%, 320px); }
+}
+
+@media (max-width: 500px) {
+  .front-background-options { grid-template-columns: 1fr; gap: 9px; }
+  .front-background-option { grid-template-columns: 38% 1fr; text-align: left; }
+  .front-background-option span { padding-inline: 10px; }
+}
+
+@media (max-height: 470px) {
+  .picker-shell .picker-front { gap: 36px; padding-block: 28px 48px; }
+  .picker-shell .picker-front .picker-front-title { font-size: clamp(3rem, 11vw, 6.5rem); }
+  .picker-shell .picker-front-actions button { min-height: 54px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picker-front-actions button { transition: none; }
+}

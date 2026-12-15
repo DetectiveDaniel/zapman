@@ -1,0 +1,58 @@
+.display-settings-dialog {
+  --settings-ink: #eff5ff;
+  --settings-border: #3e5671;
+  --settings-gold: #ffd36b;
+  width: min(1080px, calc(100% - 28px));
+  height: min(748px, calc(100dvh - 28px));
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--settings-border);
+  border-radius: 22px;
+  color: var(--settings-ink);
+  background: #17273e;
+  font: 16px/1.45 "Franklin Gothic Medium", "Franklin Gothic", Arial, sans-serif;
+  box-shadow: 0 24px 90px #040814bd;
+  overflow: hidden;
+}
+.display-settings-dialog[open] { display: grid; grid-template-rows: auto minmax(0,1fr); }
+.display-settings-dialog::backdrop { background: #060e1ccc; }
+.display-settings-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 26px; background: #21334b; border-bottom: 1px solid var(--settings-border); }
+.display-settings-header h2 { font: 400 2rem/1 "Chewy", sans-serif; margin: 0; color: #fff1c6; }
+.display-settings-header button, .settings-tutorial-shortcut { min-height: 44px; padding: 8px 16px; border: 1px solid #768ba4; border-radius: 9px; background: #344b69; color: #fff; font: inherit; cursor: pointer; }
+.settings-layout { display: grid; grid-template-columns: minmax(130px, 24%) minmax(0, 1fr); min-height: 0; }
+.settings-sidebar { display: grid; align-content: start; gap: 9px; padding: 16px; border-right: 1px solid var(--settings-border); background: #101d31; overflow: auto; }
+.settings-sidebar button { min-height: 50px; padding: 9px 12px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.settings-sidebar button:hover { background-color: #243954; }
+.settings-sidebar button[aria-pressed="true"] { background: #314867; border-color: #627e9f; box-shadow: inset 4px 0 var(--settings-gold); color: #fff0b4; }
+.settings-main { overflow-y: auto; min-width: 0; }
+.display-settings-body { display: grid; gap: 9px; max-width: 780px; padding: clamp(12px, 3vw, 30px); }
+.display-settings-body h3 { margin: 0; color: #fff1c6; font: 400 clamp(1.5rem, 4vw, 2.1rem)/1.2 "Chewy", sans-serif; }
+.display-setting-row { width: 100%; min-height: 48px; border: 1px solid var(--settings-border); border-radius: 10px; padding: 10px 15px; display: flex; align-items: center; justify-content: space-between; gap: 9px; background: #21354f; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.display-setting-row:hover { background: #2d4868; }
+.display-settings-dialog :is(button,select,summary):focus-visible { outline: 2px solid #a3f8f0; outline-offset: 2px; }
+.display-setting-row .setting-state { color: #e4ecf8; background: #101b2c; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.display-setting-row[aria-pressed="true"] .setting-state { color: #172637; background: #bfe8d2; }
+html.zapman-huge-font .display-setting-row .setting-state { font-size: 1.2rem; }
+.scheme-sample { width: 24px; height: 20px; border: 1px solid #fff; display: inline-block; vertical-align: middle; margin-right: 8px; background: var(--zapman-picker-bg); }
+.display-palette { display: grid; grid-template-columns: repeat(auto-fit, 24px); justify-content: center; gap: 8px; min-width: 0; padding: 12px; margin: 0; border: 1px solid var(--settings-border); border-radius: 9px; background: #142339; }
+.display-palette[hidden] { display: none; }
+.display-palette legend { padding: 0 6px; font-size: 14px; font-weight: 700; color: inherit; }
+.palette-choice { display: grid; place-items: center; width: 24px; height: 24px; min-height: 24px; padding: 0; border: 1px solid #fff; border-radius: 50%; background: var(--swatch); color: #000; font-size: 0; }
+.palette-choice[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 2px; }
+.palette-choice[aria-pressed="true"]::after { content: "✓"; font: 700 14px/1 "Franklin Gothic Medium", Arial, sans-serif; color: #000; }
+.settings-panel-note, .settings-row-note { margin: 0 0 9px; color: #c9daee; }
+.settings-row-note { margin-inline: 12px; font-size: .94rem; }
+.settings-tutorial-shortcut { justify-self: start; margin: 2px 0 8px; color: #fff4cc; }
+.settings-tutorials { display: grid; gap: 12px; margin-top: 16px; padding-top: 17px; border-top: 1px solid var(--settings-border); }
+.settings-tutorials select { width: 100%; min-height: 44px; padding: 7px 10px; border: 1px solid #6988aa; border-radius: 8px; background: #21354f; color: inherit; font: inherit; }
+.settings-tutorials video { display: block; width: 100%; max-height: 52dvh; aspect-ratio: 16 / 9; background: #080f1a; border: 1px solid var(--settings-border); border-radius: 9px; }
+.settings-tutorials summary { cursor: pointer; }
+.settings-tutorials li + li { margin-top: .5em; }
+@media (max-width: 550px) {
+  .display-settings-dialog { width: calc(100% - 12px); height: calc(100dvh - 12px); border-radius: 13px; }
+  .display-settings-header { padding: 10px 14px; }
+  .settings-layout { grid-template-columns: clamp(84px, 25%, 130px) minmax(0, 1fr); }
+  .settings-sidebar { padding: 9px 5px; }
+  .settings-sidebar button, .display-setting-row { padding-inline: 8px; }
+  .display-setting-row .setting-state { padding-inline: 5px; }
+}

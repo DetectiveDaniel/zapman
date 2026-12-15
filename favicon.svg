@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 735 741">
+  <defs>
+    <linearGradient id="flash" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff890"/>
+      <stop offset=".38" stop-color="#ffda35"/>
+      <stop offset=".72" stop-color="#ff961d"/>
+      <stop offset="1" stop-color="#e7500a"/>
+    </linearGradient>
+    <linearGradient id="bolts" x1=".2" y1="0" x2=".8" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff69a"/>
+      <stop offset=".43" stop-color="#ffc12b"/>
+      <stop offset="1" stop-color="#f46a13"/>
+    </linearGradient>
+  </defs>
+  <path fill="#212121" d="M0 0h735v741H0z"/>
+  <g fill="url(#bolts)" stroke="#060606" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M176 208Q169 203 167 186L162 173Q130 191 104 198Q104 176 112 158Q130 112 144 42Q150 65 158 87L174 130Q201 132 300 108Q285 142 290 158L288 183Z"/>
+    <path d="M515 245Q540 226 571 207Q600 193 619 170Q606 157 591 145L575 127Q584 114 611 96Q646 71 659 60L693 48Q695 57 642 122Q662 143 690 169Q675 190 654 205Q629 225 613 247Q592 269 565 284Q548 301 531 308Z"/>
+    <path d="M140 500Q121 525 87 549L78 562Q110 581 155 597Q151 604 119 628Q83 657 42 699Q83 694 121 679Q150 668 175 655Q204 635 222 623Q208 607 178 580Q161 574 147 564Q169 555 179 546Z"/>
+    <path d="M435 568Q448 616 469 642Q475 627 485 620Q501 610 512 598Q525 615 556 629Q610 657 664 673Q659 646 638 616Q610 580 576 544Q558 554 535 561Q511 570 494 582Q491 570 481 549Z"/>
+  </g>
+  <path fill="url(#flash)" stroke="#060606" stroke-width="12" d="M327 144C453 142 551 245 551 374C551 502 456 610 328 612C204 615 104 512 105 378C105 248 201 146 327 144Z"/>
+  <path fill="none" stroke="#060606" stroke-width="11" stroke-linecap="round" d="M292 143Q287 151 291 158M534 298l-3 10"/>
+  <g fill="#110900" font-family="Arial, sans-serif" font-size="103">
+    <text x="132" y="362">Zapman</text>
+    <text x="157" y="488" textLength="342" lengthAdjust="spacingAndGlyphs">Games</text>
+  </g>
+</svg>

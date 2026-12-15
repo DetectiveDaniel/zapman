@@ -300,39 +300,116 @@ const gameLibrary = [
 gameLibrary.sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || a.title.localeCompare(b.title, "en", { numeric: true, sensitivity: "base", ignorePunctuation: true }));
 const displaySettings = window.ZapmanDisplay;
 const phoneIcon = '<svg class="picker-phone-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5.5" y="1.5" width="13" height="21" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="8" y="6" width="8" height="12" rx="1"/><path d="M10 4h4" stroke="currentColor" stroke-linecap="round"/><circle cx="12" cy="20" r="1"/></svg>';
-const gearIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.6 2.3-2 .9-2.1-.9-2 3.4 1.8 1.6-.2 2.2L3 13l2 3.5 2.3-.6 1.8 1.3.4 2.4h4l.6-2.3 2-.9 2.1.9 2-3.4-1.8-1.6.2-2.2 1.7-1.5-2-3.5-2.3.6-1.8-1.3L14 2h-4Zm2 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>';
 const settingsDialog = document.createElement("dialog");
 settingsDialog.id = "displaySettings";
 settingsDialog.className = "display-settings-dialog";
 settingsDialog.setAttribute("aria-labelledby", "displaySettingsTitle");
 document.body.append(settingsDialog);
 let paletteOpen = false;
+const settingsSections = [["general", "General"], ["play", "Play Mode"], ["cheats", "Cheats"]];
+let settingsSection = "general";
+let tutorialFolder = "zapman";
 
-function renderSettings() {
+function tutorialTranscript(folder) {
+  return (window.ZapmanTutorials?.[folder] || []).map(([title, instruction]) =>
+    `<li><strong>${escapeAttribute(title)}</strong> ${escapeAttribute(instruction)}</li>`).join("");
+}
+
+function renderTutorials() {
+  const games = gameLibrary.filter(game => window.ZapmanTutorials?.[game.folder]);
+  const current = games.find(game => game.folder === tutorialFolder);
+  if (!current) return "";
+  return `<section class="settings-tutorials" aria-labelledby="tutorialTitle">
+    <h3 id="tutorialTitle" tabindex="-1">Tutorial videos</h3>
+    <label for="settingsTutorialGame">Choose a game</label>
+    <select id="settingsTutorialGame">${games.map(game => `<option value="${game.folder}"${game === current ? " selected" : ""}>${escapeAttribute(game.title)}</option>`).join("")}</select>
+    <video id="settingsTutorialVideo" controls playsinline preload="none" poster="${current.preview}" src="assets/tutorials/${current.folder}.mp4" aria-label="${escapeAttribute(current.title)} tutorial"></video>
+    <details><summary>Read the steps</summary><ol id="settingsTutorialSteps">${tutorialTranscript(current.folder)}</ol></details>
+  </section>`;
+}
+
+function renderSettings(resetScroll = false) {
   const settings = displaySettings.get();
+  const scroll = resetScroll ? 0 : settingsDialog.querySelector(".settings-main")?.scrollTop || 0;
   const row = (key, label) => `<button type="button" class="display-setting-row" data-display-toggle="${key}" aria-pressed="${settings[key]}"><span>${label}</span><span class="setting-state">${settings[key] ? "ON" : "OFF"}</span></button>`;
-  settingsDialog.innerHTML = `
-    <header class="display-settings-header"><h2 id="displaySettingsTitle">Settings</h2><button type="button" data-display-close aria-label="Close settings">×</button></header>
-    <div class="display-settings-body">
-      <h3>DISPLAY - GENERAL</h3>
+  const sections = {
+    play: `
+      <button type="button" class="display-setting-row" data-settings-mobile aria-pressed="${mobileModeEnabled}"><span class="settings-mode-label">${phoneIcon} Mobile Mode</span><span class="setting-state">${mobileModeEnabled ? "ON" : "OFF"}</span></button>
+      <button type="button" class="display-setting-row" data-educational-mode>Educational mode</button>`,
+    general: `
+      <button type="button" class="settings-tutorial-shortcut" data-settings-tutorials>Watch a tutorial</button>
       <button type="button" class="display-setting-row scheme-row" data-display-palette aria-expanded="${paletteOpen}" aria-controls="displayPalette"><span>Colour Scheme</span><span><span class="scheme-sample" aria-hidden="true"></span><span aria-hidden="true">${paletteOpen ? "▾" : "›"}</span></span></button>
       <fieldset id="displayPalette" class="display-palette" ${paletteOpen ? "" : "hidden"}><legend>${displaySettings.palettes[settings.scheme][0]} · choose a colour</legend>
         ${displaySettings.palettes.map(([name, color], index) => `<button type="button" class="palette-choice" data-display-scheme="${index}" style="--swatch:${color}" aria-label="${name}" title="${name}" aria-pressed="${index === settings.scheme}"></button>`).join("")}
       </fieldset>
       ${row("hugeFont", "Huge Font")}${row("lexieFont", "Lexie Font")}${row("colorBlind", "Colour blind theme")}${row("declutter", "Declutter")}
-      <h3>DISPLAY - IN GAME</h3>
       ${row("plainBackground", "Plain Background")}${row("animatedCountdown", "Animated countdown")}
-    </div><p class="display-settings-footnote">Settings are saved automatically. Colour blind theme makes the picker and every game black and white.</p>`;
+      ${renderTutorials()}`,
+    cheats: `
+      <p class="settings-panel-note">These cheats work in Zapman and Snake Clash.</p>
+      ${row("targeting", "Targeting")}
+      <p class="settings-row-note">Click or tap an enemy to attack it automatically.</p>
+      ${row("invincibility", "Invincibility")}
+      <p class="settings-row-note">Keep your hearts or dragon armour when enemies hit you.</p>
+      ${row("oneHitKills", "One-Hit Kills")}
+      <p class="settings-row-note">Defeat a rival with one watch zap or bite.</p>`,
+  };
+  settingsDialog.querySelector("video")?.pause();
+  settingsDialog.innerHTML = `
+    <header class="display-settings-header"><h2 id="displaySettingsTitle">Settings</h2><button type="button" data-display-close aria-label="Close settings">Close</button></header>
+    <div class="settings-layout">
+      <nav class="settings-sidebar" aria-label="Settings sections">
+        ${settingsSections.map(([key, label]) => `<button type="button" data-settings-section="${key}" aria-pressed="${key === settingsSection}">${label}</button>`).join("")}
+      </nav>
+      <section class="settings-main" aria-labelledby="settingsSectionTitle">
+        <div class="display-settings-body">
+          <h3 id="settingsSectionTitle">${settingsSections.find(([key]) => key === settingsSection)[1]}</h3>
+          ${sections[settingsSection]}
+        </div>
+      </section>
+    </div>`;
+  settingsDialog.querySelector(".settings-main").scrollTop = scroll;
+  if (settingsSection === "play") window.ZapmanEducation?.bind();
 }
-function openSettings() { renderSettings(); settingsDialog.showModal(); }
+function openSettings() { renderSettings(true); settingsDialog.showModal(); }
 settingsDialog.addEventListener("close", () => {
+  settingsDialog.querySelector("video")?.pause();
   if (!pickerRoot.classList.contains("is-hidden")) pickerRoot.querySelector("[data-picker-action='settings']")?.focus();
+});
+settingsDialog.addEventListener("change", event => {
+  if (event.target.id !== "settingsTutorialGame") return;
+  const game = gameLibrary.find(entry => entry.folder === event.target.value);
+  if (!game || !window.ZapmanTutorials?.[game.folder]) return;
+  tutorialFolder = game.folder;
+  const video = settingsDialog.querySelector("#settingsTutorialVideo");
+  video.pause();
+  video.poster = game.preview;
+  video.src = `assets/tutorials/${game.folder}.mp4`;
+  video.setAttribute("aria-label", `${game.title} tutorial`);
+  settingsDialog.querySelector("#settingsTutorialSteps").innerHTML = tutorialTranscript(game.folder);
 });
 settingsDialog.addEventListener("click", event => {
   if (event.target.closest("[data-display-close]")) { settingsDialog.close(); return; }
+  const section = event.target.closest("[data-settings-section]");
+  if (section && section.dataset.settingsSection !== settingsSection) {
+    settingsSection = section.dataset.settingsSection;
+    renderSettings(true);
+    settingsDialog.querySelector(`[data-settings-section="${settingsSection}"]`).focus();
+    return;
+  }
+  if (event.target.closest("[data-settings-tutorials]")) {
+    const title = settingsDialog.querySelector("#tutorialTitle");
+    title?.scrollIntoView({ block: "start" });
+    title?.focus({ preventScroll: true });
+    return;
+  }
   const toggle = event.target.closest("[data-display-toggle]");
   const scheme = event.target.closest("[data-display-scheme]");
-  if (toggle) {
+  if (event.target.closest("[data-settings-mobile]")) {
+    toggleMobileMode();
+    renderSettings();
+    settingsDialog.querySelector("[data-settings-mobile]")?.focus();
+  } else if (toggle) {
     const key = toggle.dataset.displayToggle;
     displaySettings.set(key, !displaySettings.get()[key]);
     settingsDialog.querySelector(`[data-display-toggle="${key}"]`)?.focus();
@@ -351,7 +428,15 @@ window.addEventListener("zapman-display-change", () => {
   if (!pickerRoot.classList.contains("is-hidden")) renderPicker();
 });
 
-let pickerState = "library";
+let pickerState = screenFromUrl();
+const frontBackgrounds = [
+  { id: "coast", name: "Lightning Coast", image: "assets/zapman-front-menu.webp" },
+  { id: "snow", name: "Snowy Peaks", image: "assets/zapman-menu-snowy-peaks.webp" },
+  { id: "neon", name: "Neon City", image: "assets/zapman-menu-neon-city.webp" }
+];
+const frontBackgroundKey = "zapman-front-background";
+let frontBackground = readFrontBackground();
+const frontBackgroundDialog = document.querySelector("#frontBackgroundDialog");
 let selectedGame = gameLibrary.find((game) => game.folder === "parkourz");
 let dinoAnimation = null;
 let loadingTimer = null;
@@ -375,10 +460,6 @@ function readMobileMode() {
 
 function applyMobileMode() {
   document.body.classList.toggle("mobile-mode", mobileModeEnabled);
-  const toggle = pickerRoot?.querySelector("[data-picker-action='mobile-mode']");
-  if (!toggle) return;
-  toggle.setAttribute("aria-pressed", String(mobileModeEnabled));
-  toggle.querySelector(".mobile-mode-state").textContent = mobileModeEnabled ? "On" : "Off";
 }
 
 function toggleMobileMode() {
@@ -557,7 +638,9 @@ function renderPicker() {
   }
 
   pickerRoot.classList.remove("is-hidden");
+  pickerRoot.classList.toggle("is-front-menu", pickerState === "front");
   document.body.classList.add("picker-active");
+  if (pickerState === "front") renderFrontMenu();
   if (pickerState === "library") {
     renderLibrary();
   }
@@ -569,30 +652,92 @@ function renderPicker() {
   }
 }
 
+function screenFromUrl() {
+  return new URL(window.location.href).searchParams.get("menu") === "games" ? "library" : "front";
+}
+
+function changeMenu(screen) {
+  const url = new URL(window.location.href);
+  if (screen === "library") url.searchParams.set("menu", "games");
+  else url.searchParams.delete("menu");
+  try { window.history.pushState({}, "", url.href); } catch { /* The menu still works if file history is restricted. */ }
+  pickerState = screen;
+  renderPicker();
+  pickerRoot.scrollTop = 0;
+  pickerRoot.querySelector(screen === "library" ? "#gameLibraryTitle" : "[data-picker-action='front-play']")?.focus({ preventScroll: true });
+}
+
+function readFrontBackground() {
+  try {
+    const saved = localStorage.getItem(frontBackgroundKey);
+    return frontBackgrounds.find((background) => background.id === saved) || frontBackgrounds[0];
+  } catch {
+    return frontBackgrounds[0];
+  }
+}
+
+function renderFrontMenu() {
+  pickerRoot.innerHTML = `
+    <section class="picker-front" style="--front-menu-scene: url('${frontBackground.image}')" aria-labelledby="frontMenuTitle">
+      <header class="picker-front-heading">
+        <h1 id="frontMenuTitle" class="picker-front-title">Zapman Games</h1>
+        <p class="picker-front-splash">Now fun!</p>
+      </header>
+      <nav class="picker-front-actions" aria-label="Main menu">
+        <button class="front-play" type="button" data-picker-action="front-play">Play</button>
+        <button class="front-settings" type="button" data-picker-action="settings" aria-haspopup="dialog" aria-controls="displaySettings">Settings</button>
+        <button class="front-background-button" type="button" data-picker-action="background" aria-haspopup="dialog" aria-controls="frontBackgroundDialog">Background</button>
+      </nav>
+    </section>`;
+}
+
+function openFrontBackgrounds() {
+  frontBackgroundDialog.querySelector(".front-background-options").innerHTML = frontBackgrounds.map((background) => `
+    <button type="button" class="front-background-option" data-front-background="${background.id}" aria-pressed="${background === frontBackground}">
+      <img src="${background.image}" alt="" decoding="async">
+      <span>${background.name}</span>
+    </button>`).join("");
+  frontBackgroundDialog.querySelector(".front-background-accessibility").hidden =
+    !document.documentElement.matches(".zapman-plain-background, .zapman-monochrome");
+  frontBackgroundDialog.showModal();
+  frontBackgroundDialog.querySelector('[aria-pressed="true"]').focus();
+}
+
+frontBackgroundDialog.addEventListener("click", (event) => {
+  const option = event.target.closest("[data-front-background]");
+  if (!option) return;
+  frontBackground = frontBackgrounds.find((background) => background.id === option.dataset.frontBackground);
+  pickerRoot.querySelector(".picker-front")?.style.setProperty("--front-menu-scene", `url('${frontBackground.image}')`);
+  frontBackgroundDialog.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
+  option.setAttribute("aria-pressed", "true");
+  try {
+    localStorage.setItem(frontBackgroundKey, frontBackground.id);
+  } catch {
+    // Keep the selection for this visit when browser storage is unavailable.
+  }
+});
+
 function renderLibrary() {
   pickerRoot.style.setProperty("--picker-bg", "#ffd817");
   pickerRoot.style.setProperty("--picker-accent", "#ff7a1a");
   pickerRoot.innerHTML = `
     <section class="picker-screen picker-library">
+      <div class="picker-library-head">
+        <div>
+          <h2 id="gameLibraryTitle" tabindex="-1">${displaySettings.get().declutter ? "Games" : "Zapman Games!"}</h2>
+          <p>Choose one of your games.</p>
+        </div>
+      </div>
       <nav class="picker-toolbar" aria-label="Games toolbar">
-        <button class="picker-settings-button" type="button" data-picker-action="settings" aria-haspopup="dialog" aria-controls="displaySettings">${gearIcon}<span>Settings</span></button>
+        <button class="picker-toolbar-button" type="button" data-picker-action="front">Main Menu</button>
         <label class="visually-hidden" for="gameSearch">Search your games</label>
         <div class="picker-search-box">
           <span class="picker-search-icon" aria-hidden="true"></span>
           <input id="gameSearch" type="search" value="${escapeAttribute(searchQuery)}" placeholder="Search games..." autocomplete="off" spellcheck="false">
           <button class="picker-search-clear" type="button" data-picker-action="clear-search" aria-label="Clear search">&times;</button>
         </div>
-        <button class="picker-toolbar-button" type="button" data-picker-action="mobile-mode" aria-pressed="${mobileModeEnabled}">${phoneIcon}<span>Mobile</span><strong class="mobile-mode-state">${mobileModeEnabled ? "On" : "Off"}</strong></button>
-        <button class="picker-toolbar-button" type="button" data-educational-mode aria-pressed="false">Educational mode</button>
         <button class="picker-toolbar-button" type="button" data-advent-calendar>Try Advent Calendar!</button>
-        <div id="pickerProfile" class="picker-profile-slot"></div>
       </nav>
-      <div class="picker-library-head">
-        <div>
-          <h2>${displaySettings.get().declutter ? "Games" : "Zapman Games!"}</h2>
-          <p>Choose one of your games.</p>
-        </div>
-      </div>
       <p id="gameSearchStatus" class="picker-search-status" role="status" aria-live="polite"></p>
       <div class="picker-grid">
         ${gameLibrary.map((game, index) => `
@@ -605,7 +750,6 @@ function renderLibrary() {
       </div>
     </section>
   `;
-  window.ZapmanProfile?.mount(pickerRoot.querySelector("#pickerProfile"));
   window.ZapmanAdvent?.mount(pickerRoot);
   applyGameSearch();
   applyMobileMode();
@@ -653,7 +797,6 @@ function renderDetail() {
   pickerRoot.innerHTML = `
     <section class="picker-screen picker-detail">
       <button class="picker-back" type="button" data-picker-action="back">BACK</button>
-      <button class="picker-settings-button picker-settings-shortcut" type="button" data-picker-action="settings" aria-haspopup="dialog" aria-controls="displaySettings">${gearIcon}<span>Settings</span></button>
       <div class="picker-preview ${versionButtons ? "has-version-switcher" : ""}">
         ${selectedGame.preview && !displaySettings.get().declutter ? `<img class="picker-preview-image" src="${selectedGame.preview}" alt="${selectedGame.title} gameplay preview">` : ""}
         <button class="picker-play" type="button" data-picker-action="play" ${selectedGame.missing ? "disabled" : ""} aria-label="Play ${selectedGame.title}">
@@ -876,11 +1019,10 @@ pickerRoot.addEventListener("click", (event) => {
 
   const action = event.target.closest("[data-picker-action]")?.dataset.pickerAction;
   if (action === "settings") { openSettings(); return; }
+  if (action === "background") { openFrontBackgrounds(); return; }
   if (action === "vip") { openVipRoom(); return; }
-  if (action === "mobile-mode") {
-    toggleMobileMode();
-    return;
-  }
+  if (action === "front-play") { changeMenu("library"); return; }
+  if (action === "front") { changeMenu("front"); return; }
   if (action === "back") {
     pickerState = "library";
     renderPicker();
@@ -973,9 +1115,19 @@ vipChannel?.addEventListener("message", (event) => {
   }
 });
 
+function restoreMenu() {
+  clearTimeout(loadingTimer);
+  clearInterval(countdownTicker);
+  stopDinoGame();
+  if (frontBackgroundDialog.open) frontBackgroundDialog.close();
+  document.body.classList.remove("mobile-game-active");
+  document.querySelector(".root-mobile-toolbar")?.remove();
+  pickerState = screenFromUrl();
+  renderPicker();
+  pickerRoot.scrollTop = 0;
+}
+window.addEventListener("popstate", restoreMenu);
+window.addEventListener("pageshow", event => { if (event.persisted && pickerState === "loading") restoreMenu(); });
+
 applyMobileMode();
 renderPicker();
-
-if (window.ZapmanEducation) {
-  new MutationObserver(() => { if (pickerRoot.querySelector("[data-educational-mode]:not([data-edu-bound])")) window.ZapmanEducation.bind(); }).observe(pickerRoot, { childList: true, subtree: true });
-}

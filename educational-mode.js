@@ -46,8 +46,9 @@
   const sheet = document.createElement("link"); sheet.rel = "stylesheet"; sheet.href = new URL("educational-mode.css", scriptUrl).href; document.head.append(sheet);
   function save() {
     try { localStorage.setItem(key, JSON.stringify({ enabled, year })); } catch { /* Local-file links carry the year too. */ }
-    page.searchParams.set("edu", enabled ? String(year) : "0");
-    try { history.replaceState({}, "", page.href); } catch { /* Restricted local-file history is optional. */ }
+    const current = new URL(location.href);
+    current.searchParams.set("edu", enabled ? String(year) : "0");
+    try { history.replaceState({}, "", current.href); } catch { /* Restricted local-file history is optional. */ }
     document.querySelectorAll("[data-educational-mode]").forEach(button => {
       button.textContent = `Educational mode${enabled ? ` · Year ${year}` : ""}`;
       button.setAttribute("aria-pressed", String(enabled));
@@ -78,7 +79,8 @@
   function renderQuestion() {
     answered = false; question = questions.next(year);
     const back = new URL(window.ZapmanDisplay ? window.ZapmanDisplay.withSettings(new URL("index.html", root).href) : withSettings(new URL("index.html", root).href));
-    if (page.searchParams.get("mobile") === "1") back.searchParams.set("mobile", "1");
+    back.searchParams.set("menu", "games");
+    if (new URL(location.href).searchParams.get("mobile") === "1") back.searchParams.set("mobile", "1");
     dialog.innerHTML = `<p class="edu-eyebrow">YEAR ${year} · ${question.subject.toUpperCase()}</p><h2 id="edu-title">${quizReason === "recover" ? "Questions to get lives back" : "Questions before you play"}</h2><p class="edu-progress">${correct} of 3 correct</p><h3 class="edu-question"></h3><div class="edu-answers"></div><p class="edu-feedback" role="status" aria-live="polite"></p><div class="edu-actions"><button type="button" data-edu-next hidden>Next question →</button><a href="${back.href}">Back to games</a></div>`;
     dialog.querySelector(".edu-question").textContent = question.prompt;
     const answers = dialog.querySelector(".edu-answers");

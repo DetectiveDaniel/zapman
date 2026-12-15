@@ -4,7 +4,7 @@
   ctx.imageSmoothingEnabled = false;
   let storage;
   try { storage = localStorage; } catch { /* The adventure also works without saved settings. */ }
-  const game = ZapmanAdventure.create({ storage }), s = game.state;
+  const game = ZapmanAdventure.create({ storage, cheatEnabled: key => window.ZapmanDisplay?.get()[key] === true }), s = game.state;
   const W = canvas.width, H = canvas.height;
   const ui = Object.fromEntries(["chapter", "mission", "speaker", "story", "actions", "cityHud", "hearts", "sizeState", "distance", "pause", "paused", "resume", "replay", "touchAction", "shrink", "zap", "skipLevel"].map(id => [id, document.querySelector(`#${id}`)]));
   const ink = "#15243b", cream = "#f7f0d5", gold = "#f8d458";
@@ -179,7 +179,7 @@
     for (let row = 0; row < 28; row++) for (let col = 0; col < 2; col++) if ((row + col) % 2 === 0) rect(s.finishX - 8 + col * 16, 305 + row * 15, 16, 15, ink);
     rect(s.finishX - 92, 268, 190, 30, ink); label("SHADOW PORTAL", s.finishX + 3, 289, 15, gold, "center");
     portal(s.finishX + 145, 537, s.portalColor, 1.1);
-    const actors = s.robots.map(bot => ({ y: bot.y, draw: () => robot(bot) }));
+    const actors = s.robots.filter(bot => bot.alive !== false).map(bot => ({ y: bot.y, draw: () => robot(bot) }));
     actors.push({ y: s.player.y, draw: () => {
       if (s.tiny) { ctx.strokeStyle = "#bef2df"; ctx.lineWidth = 2; ctx.strokeRect(Math.round(s.player.x - 12), Math.round(s.player.y - 24), 25, 31); label("YOU", s.player.x, s.player.y - 31, 10, "#bef2df", "center"); }
       if (s.hurt > 0 && Math.floor(s.time * 15) % 2 === 0) return;
@@ -191,6 +191,7 @@
       ctx.save(); ctx.translate(laser.x, laser.y); ctx.rotate(angle);
       rect(-15, -4, 27, 8, "#ed6e6966"); rect(-12, -2, 24, 4, "#ff8c7e"); rect(-8, -1, 18, 2, "#fff2c2"); ctx.restore();
     }
+    for (const zap of s.zaps) { rect(zap.x - 8, zap.y - 3, 16, 6, "#a0e5d3"); rect(zap.x - 4, zap.y - 1, 8, 2, cream); }
     ctx.restore();
     // Small chapter marker in the scene leaves room for the HTML health controls.
     rect(22, H - 45, 300, 27, "#15243be8"); label(`${dimension().toUpperCase()} · THE CITY`, 34, H - 27, 11, "#b9ddd5");
@@ -1081,6 +1082,15 @@
     else if (s.stage === "city") city();
     else if (s.stage === "won" || s.stage === "lost") endScreen(s.stage === "won");
     else prologue();
+    if (s.watchTarget?.alive) {
+      const enemy = s.watchTarget;
+      const x = enemy.x - Math.round(camera.x), y = enemy.y - camera.y - enemy.h / 2;
+      ctx.save();
+      ctx.strokeStyle = gold; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(x, y, enemy.w / 2 + 9, enemy.h / 2 + 9, 0, 0, Math.PI * 2); ctx.stroke();
+      label("TARGET", x, y - enemy.h / 2 - 15, 12, gold, "center");
+      ctx.restore();
+    }
     if (s.stage === "sea" && s.inkBlind > 0) {
       rect(0, 0, W, H, "#07050bf7");
       label(`INK! · ${s.inkBlind.toFixed(1)}s`, W / 2, H / 2 - 12, 28, "#ddc8ea", "center");
@@ -1195,7 +1205,20 @@
   ui.zap.addEventListener("click", () => { game.shootZap(); syncUI(); });
   ui.zap.addEventListener("pointerdown", event => { event.preventDefault(); ui.zap.setPointerCapture?.(event.pointerId); game.keys.add("j"); game.shootZap(); });
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(type => ui.zap.addEventListener(type, () => game.keys.delete("j")));
-  canvas.addEventListener("pointerdown", () => { game.shootZap(); syncUI(); });
+  canvas.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || s.paused) return;
+    if (window.ZapmanDisplay?.get().targeting) {
+      const bounds = canvas.getBoundingClientRect();
+      const x = (event.clientX - bounds.left) * W / bounds.width + Math.round(camera.x);
+      const y = (event.clientY - bounds.top) * H / bounds.height + camera.y;
+      game.lockWatchTarget(x, y);
+      if (s.watchTarget) game.shootZap();
+    } else game.shootZap();
+    syncUI();
+  });
+  window.addEventListener("zapman-display-change", event => {
+    if (!event.detail.targeting) s.watchTarget = null;
+  });
   ui.shrink.addEventListener("click", () => { game.toggleShrink(); syncUI(); canvas.focus({ preventScroll: true }); });
   ui.pause.addEventListener("click", () => { game.togglePause(); syncUI(); }); ui.resume.addEventListener("click", () => { game.togglePause(); syncUI(); canvas.focus({ preventScroll: true }); });
   ui.touchAction.addEventListener("click", () => action(s.stage === "sapphire" ? "yes" : "advance"));

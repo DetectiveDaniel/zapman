@@ -5,7 +5,7 @@
   const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   const bounds = (actor) => ({ x: actor.x - actor.w / 2, y: actor.y - actor.h, w: actor.w, h: actor.h });
   const playingStages = ["city", "wardrobe", "field", "mind", "contestants", "arena", "thoughtExit", "volcano", "colosseum", "romanExit", "sea", "powerless", "repairedHome", "rainforest", "shadow", "lastStand", "waistlanders"];
-  function create({ random = Math.random, storage = null } = {}) {
+  function create({ random = Math.random, storage = null, cheatEnabled = () => false } = {}) {
     const keys = new Set();
     const state = { stage: "watch", level: 1, time: 0, elapsed: 0, paused: false, health: 5, tiny: false, hurt: 0, portalColor: palettes[0], portalIndex: -1, notice: "", noticeTime: 0, lasers: [], robots: [], shadows: [], beacons: [], width: 4400, height: 900, finishX: 4160, player: { x: 170, y: 424, w: 28, h: 46, dir: 1, moving: false }, obstacles: [] };
     function choosePortal() {
@@ -18,6 +18,7 @@
     }
     function stage(value) {
       state.stage = value; state.elapsed = 0; keys.clear();
+      state.watchTarget = null;
       if (!playingStages.includes(value)) { state.notice = ""; state.noticeTime = 0; }
       if (value === "won" || value === "lost") state.player.moving = false;
       if ((value === "won" || value === "lost") && state.level === 12) { state.effect = null; state.lasers = []; state.zaps = []; }
@@ -50,7 +51,7 @@
         { x: 1100, y: 355, w: 120, h: 90 }, { x: 1710, y: 560, w: 130, h: 80 },
         { x: 2290, y: 320, w: 140, h: 100 }, { x: 2810, y: 560, w: 150, h: 90 }, { x: 3420, y: 340, w: 120, h: 100 }
       ];
-      state.robots = [[900, 465], [1400, 600], [1920, 415], [2480, 595], [3060, 430], [3550, 585], [3900, 425]].map(([x, y], i) => ({ x, y, homeX: x, homeY: y, w: 38, h: 48, dir: i % 2 ? -1 : 1, cooldown: 1.3 + i * .13, alert: false, aimX: 0, aimY: 0 }));
+      state.robots = [[900, 465], [1400, 600], [1920, 415], [2480, 595], [3060, 430], [3550, 585], [3900, 425]].map(([x, y], i) => ({ x, y, homeX: x, homeY: y, w: 38, h: 48, hp: 3, alive: true, dir: i % 2 ? -1 : 1, cooldown: 1.3 + i * .13, alert: false, aimX: 0, aimY: 0 }));
     }
     function buildWardrobeDimension() {
       clearNewHazards();
@@ -103,6 +104,7 @@
           scorpion.dir = sx >= 0 ? 1 : -1;
           moveHunter(scorpion, sx * dt / steps, sy * dt / steps);
           if (overlaps(bounds(p), bounds(scorpion))) {
+            if (cheatEnabled("invincibility")) { scorpion.life = 0; break; }
             state.playerPeopleRobot = true; state.health = 0; state.scorpions = [];
             stage("lost"); return;
           }
@@ -175,16 +177,41 @@
         vent.erupting = vent.phase >= 4.6;
       });
     }
-    function shootZap() {
+    function watchEnemies() {
+      switch (state.stage) {
+        case "city": case "volcano": return state.robots;
+        case "contestants": case "arena": return state.guardians;
+        case "colosseum": return state.soldiers;
+        case "lastStand": return [...state.punchers, state.machine];
+        case "waistlanders": return state.cockroaches;
+        default: return null;
+      }
+    }
+    function lockWatchTarget(x, y) {
+      if (state.paused) return;
+      const point = { x: x - 7, y: y - 7, w: 14, h: 14 };
+      const targets = watchEnemies() || [];
+      // The lowest actor is drawn in front when two sprites overlap.
+      state.watchTarget = targets.filter(enemy => enemy?.alive && overlaps(point, bounds(enemy)))
+        .sort((a, b) => b.y - a.y)[0] || null;
+    }
+    function fireWatchFromInput(dt) {
+      state.zapCooldown = Math.max(0, state.zapCooldown - dt);
+      if (state.watchTarget && !state.watchTarget.alive) state.watchTarget = null;
+      if (state.watchTarget) shootZap(state.watchTarget);
+      else if (state.stage !== "city" && (keys.has("j") || keys.has(" "))) shootZap();
+    }
+    function shootZap(lockedTarget = state.watchTarget) {
       if (state.stage === "lastStand" && state.effect) return false;
       if (state.stage === "repairedHome" && state.watchRepaired && !state.paused && state.zapCooldown <= 0) {
         state.zaps.push({ x: state.player.x, y: state.player.y - state.player.h / 2, vx: state.player.dir * 470, vy: 0, life: 1.4 });
         state.zapCooldown = .28; return true;
       }
-      if (!["contestants", "arena", "volcano", "colosseum", "lastStand", "waistlanders"].includes(state.stage) || state.paused || state.zapCooldown > 0) return false;
+      const enemies = watchEnemies();
+      if (!enemies || state.paused || state.zapCooldown > 0 || (state.stage === "city" && !lockedTarget)) return false;
       const p = state.player;
-      const enemies = state.stage === "waistlanders" ? state.cockroaches : state.stage === "lastStand" ? [...state.punchers, state.machine] : state.stage === "colosseum" ? state.soldiers : state.stage === "volcano" ? state.robots : state.guardians;
-      const target = enemies.filter(g => g.alive && Math.hypot(g.x - p.x, g.y - p.y) < 650).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+      if (lockedTarget && (!lockedTarget.alive || !enemies.includes(lockedTarget) || Math.hypot(lockedTarget.x - p.x, lockedTarget.y - p.y) >= 650)) return false;
+      const target = lockedTarget || enemies.filter(g => g.alive && Math.hypot(g.x - p.x, g.y - p.y) < 650).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
       if (!target) { say(state.stage === "waistlanders" ? "Move closer to a cockroach, then fire your watch." : state.stage === "lastStand" ? "Move closer to an attacker or the control machine, then fire your watch." : state.stage === "colosseum" ? "Move closer to a Roman soldier, then fire your watch with J or Space." : state.stage === "volcano" ? "Move closer to a robot, then fire your watch with J or Space." : "Move closer to a Guardian, then fire your watch with J or Space."); return false; }
       const x = target.x - p.x, y = target.y - target.h / 2 - (p.y - p.h / 2), length = Math.hypot(x, y) || 1;
       state.zaps.push({ x: p.x, y: p.y - p.h / 2, vx: x / length * 470, vy: y / length * 470, life: 1.7 });
@@ -199,7 +226,11 @@
           const box = { x: zap.x - 4, y: zap.y - 4, w: 8, h: 8 };
           if (state.obstacles.some(wall => !(state.stage === "lastStand" && wall.kind === "standMachine") && overlaps(box, wall))) { zap.life = 0; break; }
           const enemy = enemies.find(g => g.alive && overlaps(box, bounds(g)));
-          if (enemy) { enemy.hp--; enemy.hit = .18; zap.life = 0; if (enemy.hp <= 0) { enemy.alive = false; enemy.defeated = .6; } }
+          if (enemy) {
+            enemy.hp = cheatEnabled("oneHitKills") ? 0 : Math.max(0, enemy.hp - 1);
+            enemy.hit = .18; zap.life = 0;
+            if (enemy.hp === 0) { enemy.alive = false; enemy.defeated = .6; }
+          }
         }
         zap.life -= dt;
       }
@@ -208,8 +239,7 @@
     function updateVolcano(dt) {
       const p = state.player;
       updateVolcanoVents(dt);
-      state.zapCooldown = Math.max(0, state.zapCooldown - dt);
-      if (keys.has("j") || keys.has(" ")) shootZap();
+      fireWatchFromInput(dt);
       for (const vent of state.vents) {
         const jet = { x: vent.x - 10, y: vent.y - 75, w: vent.w + 20, h: vent.h + 98 };
         if (vent.erupting && overlaps(bounds(p), jet)) damage();
@@ -259,8 +289,8 @@
     }
     function updateColosseum(dt) {
       const p = state.player;
-      state.romanTime += dt; state.zapCooldown = Math.max(0, state.zapCooldown - dt);
-      if (keys.has("j") || keys.has(" ")) shootZap();
+      state.romanTime += dt;
+      fireWatchFromInput(dt);
       for (const soldier of state.soldiers) {
         soldier.hit = Math.max(0, soldier.hit - dt); soldier.defeated = Math.max(0, soldier.defeated - dt);
         if (!soldier.alive) continue;
@@ -491,8 +521,8 @@
       choosePortal();
     }
     function updateWaistlanders(dt) {
-      const p=state.player;state.wasteTime+=dt;state.zapCooldown=Math.max(0,state.zapCooldown-dt);
-      if(keys.has('j')||keys.has(' '))shootZap();
+      const p=state.player;state.wasteTime+=dt;
+      fireWatchFromInput(dt);
       for(const roach of state.cockroaches){
         roach.hit=Math.max(0,roach.hit-dt);roach.defeated=Math.max(0,roach.defeated-dt);if(!roach.alive)continue;
         roach.dir=p.x>=roach.x?1:-1;
@@ -531,8 +561,7 @@
     function updateLastStand(dt) {
       const p = state.player, machine = state.machine;
       state.standTime += dt; state.mindGuard = Math.max(0, state.mindGuard - dt);
-      state.zapCooldown = Math.max(0, state.zapCooldown - dt);
-      if (keys.has("j") || keys.has(" ")) shootZap();
+      fireWatchFromInput(dt);
       for (const person of state.punchers) {
         person.hit = Math.max(0, person.hit - dt); person.defeated = Math.max(0, person.defeated - dt); person.punch = Math.max(0, person.punch - dt);
         if (!person.alive) continue;
@@ -597,17 +626,21 @@
       }
     }
     function convertPlayer() {
+      if (cheatEnabled("invincibility")) return false;
       state.converted = true; state.health = 0; state.happy = 0; state.happyDrain = 0; state.lasers = []; state.zaps = [];
       stage("lost");
+      return true;
     }
     function updateGuardians(dt) {
       const p = state.player, arena = state.stage === "arena";
-      state.zapCooldown = Math.max(0, state.zapCooldown - dt);
-      if (keys.has("j") || keys.has(" ")) shootZap();
+      fireWatchFromInput(dt);
       if (state.happy > 0) {
         const active = Math.min(dt, state.happy);
         state.happy = Math.max(0, state.happy - dt); state.happyDrain += active * .5;
-        while (state.happyDrain >= 1 - 1e-9) { state.happyDrain = Math.max(0, state.happyDrain - 1); state.health = Math.max(0, state.health - 1); }
+        while (state.happyDrain >= 1 - 1e-9) {
+          state.happyDrain = Math.max(0, state.happyDrain - 1);
+          if (!cheatEnabled("invincibility")) state.health = Math.max(0, state.health - 1);
+        }
         if (state.health === 0) { stage("lost"); return; }
         if (state.happy <= 1e-9) { state.happy = 0; state.happyDrain = 0; }
       }
@@ -625,9 +658,11 @@
           }
         }
         if (overlaps(bounds(p), bounds(guardian))) {
-          if (arena) { convertPlayer(); return; }
-          if (state.happy <= 0) say("Overjoyed! You're super quick, but the happiness rays slowly drain your hearts.");
-          state.happy = 4;
+          if (arena) { if (convertPlayer()) return; }
+          else {
+            if (state.happy <= 0) say("Overjoyed! You're super quick, but the happiness rays slowly drain your hearts.");
+            state.happy = 4;
+          }
         }
       }
       updateWatchBolts(dt, state.guardians);
@@ -639,7 +674,7 @@
           if (state.obstacles.some(wall => overlaps(box, wall))) { ray.life = 0; break; }
           if (overlaps(box, bounds(p))) {
             ray.life = 0;
-            if (ray.conversion) { convertPlayer(); return; }
+            if (ray.conversion) { if (convertPlayer()) return; break; }
             state.happy = 4;
             say("Overjoyed! You're super quick, but the happiness rays slowly drain your hearts.");
           }
@@ -741,7 +776,7 @@
     }
     function togglePause() { if (![...playingStages, "title", "portal", "homePortal", "wardrobeHome", "wardrobeBreach", "wardrobeCured", "colosseumGate", "romanAccusation", "romanReward", "romanThanks", "romanPortal", "powerlessReturn", "repairOffer", "watchRepair", "rainforestMission", "rainforestPortal", "darknessWarning", "shadowGate", "shadowReturn", "lastStandQuest", "lastStandGate", "waistlandersGate"].includes(state.stage)) return; state.paused = !state.paused; keys.clear(); }
     function damage() {
-      if (!playingStages.includes(state.stage) || state.hurt > 0) return;
+      if (!playingStages.includes(state.stage) || state.hurt > 0 || cheatEnabled("invincibility")) return;
       state.health = Math.max(0, state.health - 1); state.hurt = 1.2;
       say(state.level === 13 ? "Flying rubbish hit you! Dodge the throws or hide behind a scrap wall." : state.level === 12 ? "You were punched! Move out of the warning ring before the next punch." : state.level === 11 ? "A shadow caught you! Find the glowing lights to restore hearts, then reach the exit portal." : state.level === 10 ? "An eagle caught you! Keep moving, dodge its dive marker, or shrink before the next dive." : state.level === 9 ? "A Betterworlder caught you! Keep moving and find a way around the invisible barriers." : state.level === 7 ? "A Roman spear caught you! Dodge the red warning rings and fight back with your watch." : state.level === 8 ? "An octopus caught you! Swim around its tentacles and keep going towards the exit." : state.level === 6 ? "Ouch! Stay out of erupting lava and dodge the volcanic robots." : state.level === 3 ? "A Practiri tried to eat you! Get away from its jaws and head home." : (state.level === 2 ? "A robot caught you! Keep moving towards the antidote." : (state.tiny ? "Even tiny travellers can get hurt. Dodge the lasers and robot feet!" : "You've been hit! Try shrinking with C to escape their attention.")));
       if (state.health === 0) stage("lost");
@@ -903,7 +938,12 @@
           }
         }
       }
+      if (state.stage === "city") {
+        fireWatchFromInput(dt);
+        updateWatchBolts(dt, state.robots);
+      }
       for (const robot of state.robots) {
+        if (robot.alive === false) continue;
         const distance = Math.hypot(p.x - robot.x, p.y - 20 - robot.y);
         robot.alert = !state.tiny && distance < 350;
         if (robot.alert) {
@@ -945,7 +985,7 @@
       }
     }
     restart();
-    return { state, keys, advance, acceptQuest, declineQuest, restart, retryCity, retryLevel, skipLevel, shootZap, toggleShrink, togglePause, update };
+    return { state, keys, advance, acceptQuest, declineQuest, restart, retryCity, retryLevel, skipLevel, shootZap, lockWatchTarget, toggleShrink, togglePause, update };
   }
   globalThis.ZapmanAdventure = { create, palettes };
 })();
