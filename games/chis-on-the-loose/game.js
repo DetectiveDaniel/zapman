@@ -1,11 +1,14 @@
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
 const startButton = document.querySelector('#startButton');
+const jumpButton = document.querySelector('#jumpButton');
 const meowButton = document.querySelector('#meowButton');
 const speedButton = document.querySelector('#speedButton');
 const pillowButton = document.querySelector('#pillowButton');
 const soundToggleButton = document.querySelector('#soundToggleButton');
 const backgroundMusic = document.querySelector('#backgroundMusic');
+const levelEl = document.querySelector('#level');
+const levelMessageEl = document.querySelector('#levelMessage');
 const distanceEl = document.querySelector('#distance');
 const fishEl = document.querySelector('#fish');
 const livesEl = document.querySelector('#lives');
@@ -17,6 +20,17 @@ const W = canvas.width;
 const H = canvas.height;
 const groundY = 418;
 const keys = new Set();
+const levels = [
+  { length: 950, message: 'Run through town before the vet catches up.' },
+  {
+    length: 1450,
+    message: 'Jump over the boxes and cats in the alley!',
+    course: [
+      [560, 'box'], [810, 'cat'], [1055, 'stack'], [1310, 'cat'], [1525, 'box'],
+      [1760, 'box'], [1995, 'cat'], [2245, 'stack'], [2500, 'cat'], [2750, 'box'],
+    ],
+  },
+];
 
 ctx.imageSmoothingEnabled = true;
 ctx.imageSmoothingQuality = 'high';
@@ -25,6 +39,9 @@ ctx.lineJoin = 'round';
 
 let running = false;
 let gameOver = false;
+let level = 1;
+let levelCleared = false;
+let won = false;
 let distance = 0;
 let fish = 0;
 let lives = 3;
@@ -233,9 +250,12 @@ function scatterTexture(color, count, minY, maxY, speedFactor, alpha = .12) {
   ctx.restore();
 }
 
-function resetGame() {
+function resetGame(nextLevel = level) {
+  level = nextLevel;
   running = true;
   gameOver = false;
+  levelCleared = false;
+  won = false;
   distance = 0;
   lives = 3;
   speed = baseSpeed();
@@ -243,14 +263,44 @@ function resetGame() {
   hitTimer = 0;
   spawnTimer = 25;
   worldOffset = 0;
-  obstacles = [];
-  treats = [];
+  const course = levels[level - 1].course;
+  obstacles = course ? course.map(([x, kind], i) => makeCourseObstacle(x, kind, i)) : [];
+  treats = course ? course.filter((_, i) => i % 2 === 0).map(([x]) => ({
+    x: x + 13, y: groundY - 166, w: 34, h: 24, spin: 0,
+  })) : [];
   puffs = [];
   chi.y = groundY - chi.h;
   chi.vy = 0;
   chi.grounded = true;
+  chi.meow = 0;
+  keys.clear();
+  levelEl.textContent = `Level ${level}`;
+  levelMessageEl.textContent = levels[level - 1].message;
   startButton.textContent = 'Restart';
   updateHud();
+}
+
+function makeCourseObstacle(x, kind, variant) {
+  const size = kind === 'cat' ? { w: 70, h: 49 } : kind === 'stack' ? { w: 64, h: 78 } : { w: 57, h: 46 };
+  return { x, y: groundY - size.h, ...size, kind, variant };
+}
+
+function finishX() {
+  return chi.x + chi.w / 2 + (levels[level - 1].length - distance) * 2;
+}
+
+function finishLevel() {
+  running = false;
+  levelCleared = true;
+  won = level === levels.length;
+  chi.meow = 0;
+  hitTimer = 0;
+  keys.clear();
+  levelMessageEl.textContent = won ? 'You made it! Chi is safe.' : 'Level 1 cleared! The crowd is cheering for Chi.';
+  startButton.textContent = won ? 'Play again' : 'Play Level 2';
+  if (!won) {
+    for (const [index, note] of [523, 659, 784].entries()) tone(note, .18, 'triangle', .035, index * .09);
+  }
 }
 
 function updateHud() {
@@ -374,7 +424,7 @@ function update(dt) {
     chi.grounded = true;
   }
 
-  if (spawnTimer <= 0) {
+  if (level === 1 && spawnTimer <= 0 && W + 40 < finishX() - 190) {
     spawnThing();
     spawnTimer = 52 + Math.random() * 56 - speed * 3;
   }
@@ -405,6 +455,7 @@ function update(dt) {
         running = false;
         gameOver = true;
         startButton.textContent = 'Try again';
+        break;
       }
     }
   }
@@ -419,6 +470,10 @@ function update(dt) {
   }
   treats = treats.filter(t => !t.collected);
 
+  if (!gameOver && distance >= levels[level - 1].length) {
+    distance = levels[level - 1].length;
+    finishLevel();
+  }
   updateHud();
 }
 
@@ -427,21 +482,23 @@ function draw() {
   drawSky();
   drawTown();
   drawRoad();
-  drawPlayground();
-  obstacles.forEach(drawObstacle);
-  treats.forEach(drawFishTreat);
-  drawVet();
+  if (level === 1) drawPlayground();
+  drawFinish();
+  obstacles.filter(o => o.x <= W).forEach(drawObstacle);
+  treats.filter(t => t.x <= W).forEach(drawFishTreat);
+  if (!levelCleared) drawVet();
   drawChi();
   puffs.forEach(drawPuff);
-  drawSpeech();
-  if (!running && !gameOver) drawCenterText('Press Start to help Chi escape!');
+  if (!levelCleared) drawSpeech();
+  if (levelCleared) drawCenterText(won ? 'Chi escaped the vet!' : 'Level 1 cleared!', 96);
+  else if (!running && !gameOver) drawCenterText('Press Start to help Chi escape!');
   if (gameOver) drawCenterText('The vet caught Chi! Try again!');
 }
 
 function drawSky() {
   const g = ctx.createLinearGradient(0, 0, 0, groundY);
-  g.addColorStop(0, '#8fdfff');
-  g.addColorStop(.65, '#d8f3df');
+  g.addColorStop(0, level === 1 ? '#8fdfff' : '#a4b9ff');
+  g.addColorStop(.65, level === 1 ? '#d8f3df' : '#ffe2bd');
   g.addColorStop(1, '#fff0a2');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, groundY);
@@ -465,8 +522,8 @@ function drawTown() {
     const x = i * 170 - (worldOffset * .32 % 170);
     const y = base + (i % 3) * 18;
     const building = ctx.createLinearGradient(x, y, x + 126, y + 190);
-    building.addColorStop(0, i % 2 ? '#ff8984' : '#68d1d2');
-    building.addColorStop(1, i % 2 ? '#dd5e70' : '#31a7bd');
+    building.addColorStop(0, i % 2 ? '#ff8984' : level === 1 ? '#68d1d2' : '#a6a0ec');
+    building.addColorStop(1, i % 2 ? '#dd5e70' : level === 1 ? '#31a7bd' : '#6869b6');
     softRect(x, y, 126, 190, 10, building, 'rgba(32,33,42,.76)', 3);
     ctx.fillStyle = 'rgba(255,255,255,.16)';
     ctx.fillRect(x + 10, y + 10, 10, 170);
@@ -523,6 +580,132 @@ function drawPlayground() {
   ctx.restore();
 }
 
+function drawFinish() {
+  const x = finishX();
+  if (x > W + 20) return;
+  const time = lastTime / 1000;
+
+  ctx.save();
+  ctx.translate(x, 0);
+  for (let col = 0; col < 2; col++) {
+    for (let row = 0; row < 7; row++) {
+      ctx.fillStyle = (row + col) % 2 ? '#20212a' : '#fff9dc';
+      ctx.fillRect(-16 + col * 16, groundY + row * 18, 16, 18);
+    }
+  }
+  softRect(-7, groundY - 181, 14, 183, 6, '#f4eddb', '#20212a', 3);
+  ellipseFill(0, groundY - 186, 9, 9, '#ffcf4a');
+
+  const flagY = groundY - 177;
+  const wave = col => Math.sin(time * 7 - col * .75) * col * 1.5;
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 6; col++) {
+      const left = 7 + col * 19;
+      const y = flagY + row * 16;
+      ctx.fillStyle = (row + col) % 2 ? '#20212a' : '#fff9dc';
+      ctx.beginPath();
+      ctx.moveTo(left, y + wave(col));
+      ctx.lineTo(left + 19, y + wave(col + 1));
+      ctx.lineTo(left + 19, y + 16 + wave(col + 1));
+      ctx.lineTo(left, y + 16 + wave(col));
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  softRect(-50, groundY - 96, 100, 29, 7, '#ffcf4a');
+  ctx.fillStyle = '#20212a';
+  ctx.font = '900 18px Trebuchet MS';
+  ctx.textAlign = 'center';
+  ctx.fillText(level === 1 ? 'LEVEL 2' : 'FINISH', 0, groundY - 76);
+
+  if (level === 1) {
+    for (let i = 0; i < crowd.length; i++) {
+      drawSpectator(105 + i * 51, groundY - 8 - (i % 2) * 9, time * 9 + i, crowd[i]);
+    }
+    softRect(190, groundY - 151, 116, 34, 10, '#fff9dc');
+    ctx.fillStyle = '#20212a';
+    ctx.fillText('Go, Chi!', 248, groundY - 128);
+  }
+  ctx.restore();
+}
+
+const crowd = [
+  ['#f1829b', '#aa663d', '#332b33'], ['#4eabd7', '#f2bc94', '#713e32'],
+  ['#9f80dc', '#75452d', '#201f36'], ['#e8ad43', '#edac79', '#30241e'],
+  ['#6fb785', '#ca8961', '#3e2b2a'], ['#ef7a64', '#f5caa7', '#88512c'],
+];
+
+function drawSpectator(x, y, phase, [shirt, skin, hair]) {
+  ctx.save();
+  ctx.translate(x, y - Math.max(0, Math.sin(phase)) * 6);
+  softRect(-11, -30, 9, 30, 4, '#333848', '#20212a', 2);
+  softRect(2, -30, 9, 30, 4, '#333848', '#20212a', 2);
+  softRect(-15, -57, 30, 39, 9, shirt, '#20212a', 2);
+  for (const side of [-1, 1]) {
+    const handY = -78 + Math.sin(phase + side) * 10;
+    ctx.beginPath();
+    ctx.moveTo(side * 12, -49);
+    ctx.quadraticCurveTo(side * 23, -51, side * 22, handY);
+    ctx.strokeStyle = '#20212a';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+    ctx.strokeStyle = shirt;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ellipseFill(side * 22, handY, 4, 5, skin, '#20212a', 2);
+  }
+  ellipseFill(0, -72, 15, 16, hair, '#20212a', 2);
+  ellipseFill(0, -67, 12, 13, skin, '#20212a', 2);
+  ellipseFill(-4, -69, 1.3, 1.6, '#20212a', '#20212a', 0);
+  ellipseFill(4, -69, 1.3, 1.6, '#20212a', '#20212a', 0);
+  ellipseFill(0, -62, 3.8, 2.6, '#672e2f', '#20212a', 0);
+  ctx.restore();
+}
+
+function drawBox(x, y, w, h) {
+  softRect(x, y, w, h, 4, '#da9c59', '#523724', 3);
+  softRect(x + 5, y + 3, w - 10, 11, 2, '#efbd79', '#875830', 1);
+  ctx.fillStyle = '#ffe3a1';
+  ctx.fillRect(x + w / 2 - 5, y + 2, 10, Math.min(21, h));
+  ctx.fillStyle = '#865839';
+  ctx.fillRect(x + 7, y + h - 12, 14, 3);
+  ctx.fillRect(x + 7, y + h - 7, 10, 2);
+}
+
+function drawAlleyCat(cat) {
+  const fur = cat.variant % 3 === 0 ? '#949cae' : cat.variant % 3 === 1 ? '#eb9c50' : '#b18c79';
+  const tailY = 16 + Math.sin(lastTime / 160 + cat.variant) * 6;
+  ctx.beginPath();
+  ctx.moveTo(52, 33);
+  ctx.quadraticCurveTo(71, 39, 67, tailY);
+  ctx.lineWidth = 9;
+  ctx.stroke();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = fur;
+  ctx.stroke();
+  ellipseFill(42, 33, 21, 13, fur, '#20212a', 3);
+  const paws = [17, 47];
+  for (const x of paws) ellipseFill(x, 43, 10, 5, fur, '#20212a', 2);
+
+  ctx.strokeStyle = '#20212a';
+  ctx.lineWidth = 3;
+  ctx.fillStyle = fur;
+  ctx.beginPath();
+  ctx.moveTo(4, 20);
+  ctx.lineTo(6, 1);
+  ctx.lineTo(19, 11);
+  ctx.lineTo(31, 1);
+  ctx.lineTo(37, 22);
+  ctx.quadraticCurveTo(40, 39, 21, 39);
+  ctx.quadraticCurveTo(1, 39, 4, 20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ellipseFill(13, 24, 3.4, 4.5, '#fff9dc', '#20212a', 1.5);
+  ellipseFill(27, 24, 3.4, 4.5, '#fff9dc', '#20212a', 1.5);
+  ellipseFill(20, 32, 3.5, 2.4, '#e27f8f', '#20212a', 1);
+}
+
 function drawObstacle(o) {
   ctx.save();
   ctx.translate(o.x, o.y);
@@ -531,7 +714,12 @@ function drawObstacle(o) {
   ctx.shadowColor = 'rgba(32,33,42,.2)';
   ctx.shadowBlur = 8;
   ctx.shadowOffsetY = 5;
-  if (o.kind === 'slide') {
+  if (o.kind === 'box' || o.kind === 'stack') {
+    drawBox(0, o.h - 46, o.w, 46);
+    if (o.kind === 'stack') drawBox(9, 0, o.w - 18, 33);
+  } else if (o.kind === 'cat') {
+    drawAlleyCat(o);
+  } else if (o.kind === 'slide') {
     softRect(0, 34, 48, 42, 8, '#ffd963', '#20212a', 4);
     const slide = ctx.createLinearGradient(30, 22, 96, 76);
     slide.addColorStop(0, '#7be5ed');
@@ -851,18 +1039,18 @@ function drawSpeech() {
   ctx.fillText(text, x + 18, y + 29);
 }
 
-function drawCenterText(text) {
+function drawCenterText(text, y = 182) {
   ctx.fillStyle = 'rgba(255, 249, 220, .95)';
   ctx.strokeStyle = '#20212a';
   ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.roundRect(170, 182, 620, 92, 10);
+  ctx.roundRect(170, y, 620, 92, 10);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#20212a';
   ctx.font = '900 34px Trebuchet MS';
   ctx.textAlign = 'center';
-  ctx.fillText(text, W / 2, 238);
+  ctx.fillText(text, W / 2, y + 56);
   ctx.textAlign = 'left';
 }
 
@@ -890,8 +1078,13 @@ window.addEventListener('keydown', event => {
 
 window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
 startButton.addEventListener('click', () => {
-  resetGame();
+  resetGame(won ? 1 : levelCleared ? level + 1 : level);
   startSound();
+});
+jumpButton.addEventListener('click', () => {
+  if (!running) return;
+  startSound();
+  jump();
 });
 meowButton.addEventListener('click', () => {
   startSound();

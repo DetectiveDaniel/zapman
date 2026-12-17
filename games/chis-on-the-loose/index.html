@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Chi's on the loose!</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='48' font-size='46'%3EC%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=level-2" />
     <script src="../../display-settings.js"></script>
     <script src="../../educational-questions.js"></script>
     <script src="../../educational-mode.js"></script>
@@ -15,9 +15,10 @@
     <section class="topbar" aria-label="Game status">
       <div>
         <p class="eyebrow">Chi's on the loose!</p>
-        <h1>Run through town before the vet catches up.</h1>
+        <h1 id="levelMessage" aria-live="polite">Run through town before the vet catches up.</h1>
       </div>
       <div class="stats">
+        <span id="level">Level 1</span>
         <span id="distance">0 m</span>
         <span id="fish">0 fish</span>
         <span id="lives">3 hearts</span>
@@ -28,9 +29,10 @@
 
     <section class="controls" aria-label="Controls">
       <button id="startButton">Start</button>
+      <button id="jumpButton" type="button">Jump</button>
       <button id="meowButton">Meow</button>
       <button id="soundToggleButton" class="sound-toggle" type="button" aria-pressed="true">Sound: On</button>
-      <p>Move: Arrow keys or WASD. Jump: Space or W. Meow: D. Sound: M.</p>
+      <p>Jump: Space, W or ↑. Meow: D. Sound: M.</p>
     </section>
 
     <section class="shop" aria-label="Fish shop">
@@ -52,7 +54,7 @@
   <audio id="backgroundMusic" src="assets/chis-on-the-loose-theme.m4a" preload="auto" loop></audio>
 
   <script src="../../arcade-audio.js"></script>
-    <script src="game.js"></script>
+    <script src="game.js?v=level-2"></script>
     <script src="../../arcade-audio-adapters.js"></script>
   <script src="../../game-picker-back.js?v=christmas-2026"></script>
   <script src="../../educational-adapters.js"></script>
