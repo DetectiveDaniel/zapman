@@ -22,6 +22,8 @@ Open `index.html` in a browser.
 - Levels 13-20 add force-field faces and cowboy faces.
 - A force field breaks on the first hit; hit the face again to defeat it.
 - Levels 10 and 20 have crown bosses with a 100% life bar.
+- Levels 21–30 add sad blue faces and overhead whirlpools. A rolling blue face crushes a jumper who hits its side, so land on top or knock a block into it. Anything caught in a whirlpool shoots upward and crashes into the ceiling.
+- Level 30 pits you against the Tide King. You get endless humans. At half health he rolls faster and summons another whirlpool.
 - Later levels mix red, wood, stone, and iron blocks with different toughness.
 - Use `R` to restart and `N` for the next level.
 

@@ -34,6 +34,7 @@ const gravity = 0.56;
 const drag = 0.992;
 const bounce = 0.45;
 const maxPull = 118;
+const WHIRLPOOL_CEILING_Y = 102;
 
 const HEROES = {
   bonk: {
@@ -425,6 +426,102 @@ function makeBonusLevel(enemyLayout, index) {
 
 levels.push(...bonusEnemyLayouts.map(makeBonusLevel));
 
+function tower(x, height, material = "wood", capMaterial = material) {
+  const pieces = [];
+  for (let row = 1; row <= height; row += 1) {
+    const y = groundY - row * 44;
+    pieces.push([x, y, 28, 44, material], [x + 92, y, 28, 44, material]);
+  }
+  pieces.push([x, groundY - height * 44 - 22, 120, 22, capMaterial]);
+  return pieces;
+}
+
+function groundFace(x) {
+  return { x, y: groundY - 18, weapon: "none" };
+}
+
+function towerFace(x, height, options = {}) {
+  return { x, y: groundY - height * 44 - 22 - 18, weapon: "none", ...options };
+}
+
+function rollingFace(x, left, right, direction = -1) {
+  return { x, y: groundY - 43, type: "roller", left, right, direction };
+}
+
+levels.push(
+  {
+    name: "The Blue Rollers",
+    hint: "Sad blue faces crush you from the side. Land on top or knock blocks into them!",
+    blocks: tower(850, 3),
+    enemies: [rollingFace(690, 465, 775), towerFace(910, 3)],
+  },
+  {
+    name: "Whirlpool Warning",
+    hint: "The whirlpool sucks anything below it up into the ceiling. Aim over its reach or around it.",
+    blocks: tower(785, 4),
+    enemies: [towerFace(845, 4), groundFace(990)],
+    whirlpools: [{ x: 515, depth: 165 }],
+  },
+  {
+    name: "Twin Rollers",
+    hint: "Two rolling faces patrol the ground. Try a high shot.",
+    blocks: tower(715, 3, "red", "wood"),
+    enemies: [rollingFace(515, 405, 650), rollingFace(980, 890, 1045), towerFace(775, 3)],
+  },
+  {
+    name: "Crosswinds",
+    hint: "Watch the low fan. It can push your jumper into the whirlpool above it.",
+    blocks: [...tower(715, 2), ...tower(940, 5, "stone", "wood")],
+    enemies: [towerFace(775, 2), towerFace(1000, 5)],
+    fans: [{ x: 435, y: 468, w: 54, h: 74, fx: 0.42, fy: -0.28 }],
+    whirlpools: [{ x: 640, depth: 235 }],
+  },
+  {
+    name: "The Rolling Bypass",
+    hint: "Use the portal to get past the roller and drop in behind the towers.",
+    blocks: [...tower(710, 4, "wood", "red"), ...tower(900, 2)],
+    enemies: [rollingFace(610, 385, 645), towerFace(770, 4), towerFace(960, 2)],
+    portals: [{ x: 400, y: 304, targetX: 980, targetY: 253, color: "#35d6ff" }],
+  },
+  {
+    name: "Between the Swirls",
+    hint: "Two whirlpools leave an open route through the middle.",
+    blocks: tower(805, 3, "stone", "wood"),
+    enemies: [rollingFace(705, 605, 745), towerFace(865, 3), groundFace(1025)],
+    whirlpools: [{ x: 485, depth: 178 }, { x: 960, depth: 212 }],
+  },
+  {
+    name: "Shielded Shore",
+    hint: "Break the guard's shield while the blue face rolls below.",
+    blocks: tower(782, 4, "red"),
+    enemies: [rollingFace(615, 465, 715), towerFace(842, 4, { shield: true }), groundFace(1010)],
+    whirlpools: [{ x: 552, depth: 192 }],
+  },
+  {
+    name: "Ceiling Crash",
+    hint: "A deep whirlpool covers the middle. Skim underneath it or take the portal to the high tower.",
+    blocks: [...tower(650, 3), ...tower(930, 4, "red", "wood")],
+    enemies: [towerFace(710, 3), rollingFace(850, 815, 883, 1), towerFace(990, 4)],
+    portals: [{ x: 365, y: 298, targetX: 948, targetY: 215, color: "#ff78dd" }],
+    whirlpools: [{ x: 565, depth: 345 }],
+  },
+  {
+    name: "The King's Courtyard",
+    hint: "Watch both rollers and the two currents above them. The Tide King is next!",
+    blocks: tower(758, 4, "stone", "wood"),
+    enemies: [rollingFace(560, 430, 675), towerFace(818, 4), rollingFace(980, 925, 1040, 1)],
+    whirlpools: [{ x: 465, depth: 170 }, { x: 936, depth: 216 }],
+  },
+  {
+    name: "The Tide King",
+    hint: "Endless humans! Jump onto the Tide King or send blocks into him. At half health he rolls faster and summons another whirlpool.",
+    boss: { x: 975, y: groundY - 64, type: "tide-king", left: 800, right: 1028, direction: -1 },
+    blocks: tower(629, 3),
+    enemies: [],
+    whirlpools: [{ x: 538, depth: 160 }],
+  },
+);
+
 let levelIndex = 0;
 let gameStarted = false;
 let score = 0;
@@ -433,6 +530,7 @@ let blocks = [];
 let enemies = [];
 let portals = [];
 let fans = [];
+let whirlpools = [];
 let particles = [];
 let effects = [];
 let activePlayers = [];
@@ -659,18 +757,26 @@ function makeBlock(x, y, w, h, material = "red") {
 function makeEnemy(x, y, type = "normal", weapon = null, options = {}) {
   const roll = Math.random();
   const chosenWeapon = weapon || (roll < 0.18 ? "laser" : roll < 0.38 ? "umbrella" : null);
-  const isBoss = type === "boss" || options.isBoss === true;
+  const isBoss = type === "boss" || type === "tide-king";
+  const rolling = type === "roller" || type === "tide-king";
   return {
     x,
     y,
-    r: isBoss ? 46 : 18,
+    r: rolling ? (isBoss ? 64 : 43) : isBoss ? 46 : 18,
     vx: 0,
     vy: 0,
     type,
-    weapon: isBoss ? null : chosenWeapon,
+    weapon: isBoss || rolling || weapon === "none" ? null : chosenWeapon,
     laserCooldown: 80 + Math.random() * 90,
     alive: true,
     isBoss,
+    rolling,
+    name: type === "tide-king" ? "Tide King" : isBoss ? "Crown boss" : "Sad blue face",
+    left: options.left,
+    right: options.right,
+    direction: options.direction,
+    rotation: 0,
+    enraged: false,
     maxHealth: isBoss ? 100 : 1,
     health: isBoss ? 100 : 1,
     shield: options.shield === true,
@@ -687,10 +793,12 @@ function resetLevel(keepScore = true) {
   blocks = data.blocks.map((b) => makeBlock(...b));
   enemies = data.enemies.map((e) => Array.isArray(e) ? makeEnemy(...e) : makeEnemy(e.x, e.y, e.type, e.weapon, e));
   if (bossLevel) {
-    enemies.push(makeEnemy(905, 235, "boss", null, { isBoss: true }));
+    const boss = data.boss || { x: 905, y: 235, type: "boss" };
+    enemies.push(makeEnemy(boss.x, boss.y, boss.type, null, boss));
   }
   portals = data.portals ? data.portals.map((p) => ({ ...p, r: 30, cooldown: 0 })) : [];
   fans = data.fans ? data.fans.map((f) => ({ ...f })) : [];
+  whirlpools = (data.whirlpools || []).map((pool) => ({ ...pool }));
   particles = [];
   effects = [];
   activePlayers = [];
@@ -704,7 +812,7 @@ function resetLevel(keepScore = true) {
   jumpMusicStep = 0;
   victoryStartedAt = 0;
   if (!keepScore) score = 0;
-  updateUI(bossLevel
+  updateUI(data.name ? `${data.name}. ${data.hint}` : bossLevel
     ? "Crown boss! You have endless humans. Keep hitting it until the life bar reaches 0%."
     : `${weather.label}. Drag the jumper back, aim, and let go.`);
 }
@@ -907,10 +1015,10 @@ function pointerUp() {
   burst(activePlayers[activePlayers.length - 1].x, activePlayers[activePlayers.length - 1].y, hero.trail, 12);
   playJumpSfx("launch", activePlayers[activePlayers.length - 1].hero);
   sayLaunchHup(activePlayers[activePlayers.length - 1].hero);
-  useLaunchAbility(activePlayers[activePlayers.length - 1]);
   updateUI(endlessHumans
-    ? `${hero.name} launched! Another human is ready for the crown boss.`
+    ? `${hero.name} launched! Another human is ready.`
     : nextHero ? `${hero.name} launched! Pick another human.` : `${hero.name} launched! All humans used.`);
+  useLaunchAbility(activePlayers[activePlayers.length - 1]);
 }
 
 function update() {
@@ -980,8 +1088,44 @@ function freezeNear(x, y, radius) {
 }
 
 function updatePlayers() {
+  const hadPlayers = activePlayers.length > 0;
   for (const actor of activePlayers) updatePlayerActor(actor);
   activePlayers = activePlayers.filter((actor) => actor.flying);
+  if (hadPlayers && state === "spent" && !activePlayers.length && enemies.some((enemy) => enemy.alive)) {
+    updateUI("All humans used. Restart or try the next level.");
+  }
+}
+
+function updateWhirlpool(body) {
+  if (!whirlpools.length) return null;
+  const isBlock = body.r === undefined;
+  const offsetX = isBlock ? body.w / 2 : 0;
+  const offsetY = isBlock ? body.h / 2 : 0;
+  const x = body.x + offsetX;
+  const y = body.y + offsetY;
+  const pool = body.whirlpool || whirlpools.find(({ x: center, depth }) => {
+    const progress = (y - WHIRLPOOL_CEILING_Y) / depth;
+    return progress >= 0 && progress <= 1 && Math.abs(x - center) < 74 - 38 * progress;
+  });
+  if (!pool) return null;
+
+  body.whirlpool = pool;
+  body.frozen = 0;
+  const ceiling = WHIRLPOOL_CEILING_Y + (body.r ?? offsetY);
+  const lift = Math.max(13, -body.vy + 0.9);
+  body.vy = -Math.min(lift, 23);
+  body.vx = 0;
+  body.x += (pool.x + Math.sin(shimmer * 21 + y * 0.04) * 24 - x) * 0.23;
+  body.y = Math.max(ceiling, y + body.vy) - offsetY;
+  if (isBlock) body.angle += 0.16;
+  if (body.y + offsetY > ceiling) return "pull";
+
+  body.whirlpool = null;
+  effects.push({ type: "ceiling-crash", x: body.x + offsetX, y: WHIRLPOOL_CEILING_Y, life: 25 });
+  burst(body.x + offsetX, WHIRLPOOL_CEILING_Y, "#90faff", 18);
+  cameraShake = 10;
+  playJumpSfx("hit");
+  return "crash";
 }
 
 function updatePlayerActor(actor) {
@@ -989,6 +1133,12 @@ function updatePlayerActor(actor) {
   if (actor.callout > 0) actor.callout -= 1;
   actor.trail.unshift({ x: actor.x, y: actor.y });
   actor.trail.length = Math.min(actor.trail.length, 12);
+  const current = updateWhirlpool(actor);
+  if (current === "crash") {
+    actor.flying = false;
+    updateUI(`${HEROES[actor.hero].name} hit the ceiling! Watch for the whirlpool.`);
+  }
+  if (current) return;
   applyFanWind(actor);
   actor.vy += gravity;
   actor.vx *= drag;
@@ -1048,18 +1198,29 @@ function updatePlayerActor(actor) {
   for (const enemy of enemies) {
     if (!enemy.alive) continue;
     const d = Math.hypot(actor.x - enemy.x, actor.y - enemy.y);
-    if (d < actor.r + enemy.r) {
-      hitEnemy(enemy, actor.vx * 0.8, actor.vy * 0.8, "hit", Math.hypot(actor.vx, actor.vy));
-      actor.vx *= 0.72;
-      actor.vy *= 0.72;
+    if (d >= actor.r + enemy.r) continue;
+    if (enemy.rolling && enemy.frozen <= 0) {
+      const landsOnTop = enemy.y - actor.y > enemy.r * 0.5 && actor.vy > 0;
+      if (!landsOnTop) {
+        actor.flying = false;
+        cameraShake = 9;
+        burst(actor.x, actor.y, "#91d7ff", 16);
+        playJumpSfx("hit");
+        updateUI(`${enemy.name} crushed ${HEROES[actor.hero].name}! Aim for the top.`);
+        return;
+      }
+      hitEnemy(enemy, actor.vx, actor.vy, "hit");
+      actor.y = enemy.y - enemy.r - actor.r;
+      actor.vy = -Math.max(4, actor.vy * 0.45);
+      continue;
     }
+    hitEnemy(enemy, actor.vx * 0.8, actor.vy * 0.8, "hit", Math.hypot(actor.vx, actor.vy));
+    actor.vx *= 0.72;
+    actor.vy *= 0.72;
   }
 
   if (Math.hypot(actor.vx, actor.vy) < 0.6 && actor.y + actor.r >= groundY - 1) {
     actor.flying = false;
-    if (state === "spent" && activePlayers.every((p) => !p.flying || p === actor)) {
-      updateUI("All humans used. Restart or try the next level.");
-    }
   }
 }
 
@@ -1114,6 +1275,9 @@ function usePortals(actor) {
 function updateBlocks() {
   for (const block of blocks) {
     if (block.dead) continue;
+    const current = updateWhirlpool(block);
+    if (current === "crash") block.dead = true;
+    if (current) continue;
     if (block.frozen > 0) {
       block.frozen -= 1;
       block.vx = 0;
@@ -1155,15 +1319,24 @@ function updateEnemies() {
     if (!enemy.alive) continue;
     enemy.faceTime += 1;
     if (enemy.hitCooldown > 0) enemy.hitCooldown -= 1;
+    const current = updateWhirlpool(enemy);
+    if (current === "crash") {
+      hitEnemy(enemy, 0, 18, "ceiling", 26);
+      enemy.y = WHIRLPOOL_CEILING_Y + enemy.r + 6;
+      enemy.x = Math.min(W - enemy.r, enemy.x + 92);
+      enemy.vy = 4;
+    }
+    if (current) continue;
     if (enemy.frozen > 0) {
       enemy.frozen -= 1;
       continue;
     }
-    if (enemy.isBoss) updateBossEnemy(enemy);
+    if (enemy.rolling) updateRollingFace(enemy);
+    else if (enemy.isBoss) updateBossEnemy(enemy);
     if (enemy.type === "jetpack") updateJetpackEnemy(enemy);
     updateEnemyLaser(enemy);
     const umbrellaLift = enemy.weapon === "umbrella" && enemy.vy > 0 ? 0.52 : 1;
-    const enemyGravity = enemy.isBoss ? gravity * 0.08 : enemy.type === "jetpack" ? gravity * 0.22 : gravity * 0.8;
+    const enemyGravity = enemy.rolling ? gravity : enemy.isBoss ? gravity * 0.08 : enemy.type === "jetpack" ? gravity * 0.22 : gravity * 0.8;
     enemy.vy += enemyGravity * umbrellaLift;
     enemy.vx *= 0.986;
     enemy.vy *= enemy.weapon === "umbrella" && enemy.vy > 0 ? 0.94 : 0.99;
@@ -1173,25 +1346,34 @@ function updateEnemies() {
 
     if (enemy.y + enemy.r > groundY) {
       enemy.y = groundY - enemy.r;
-      if (!enemy.isBoss && fallImpact > (enemy.weapon === "umbrella" ? 13 : 8.6)) {
+      if (!enemy.isBoss && !enemy.rolling && fallImpact > (enemy.weapon === "umbrella" ? 13 : 8.6)) {
         hitEnemy(enemy, enemy.vx, -fallImpact, "fall", fallImpact);
         continue;
       }
       enemy.vy *= -0.24;
-      enemy.vx *= 0.76;
+      if (!enemy.rolling) enemy.vx *= 0.76;
       if (Math.abs(enemy.vy) < 1) enemy.vy = 0;
     }
 
     for (const block of blocks) {
-      if (!circleRect(enemy, block)) continue;
+      if (block.dead || !circleRect(enemy, block)) continue;
       const speed = Math.hypot(block.vx, block.vy);
       if (speed > 3.4 && enemy.alive) {
         hitEnemy(enemy, block.vx, block.vy, "hit", speed);
       }
       enemy.vx += block.vx * 0.2;
-      enemy.vy += block.vy * 0.12 - 1;
+      if (!enemy.rolling) enemy.vy += block.vy * 0.12 - 1;
     }
   }
+}
+
+function updateRollingFace(enemy) {
+  enemy.x = Math.max(enemy.left, Math.min(enemy.right, enemy.x));
+  if (enemy.x <= enemy.left) enemy.direction = 1;
+  if (enemy.x >= enemy.right) enemy.direction = -1;
+  const speed = enemy.enraged ? 5.8 : enemy.isBoss ? 3.3 : 3.7;
+  enemy.vx += (enemy.direction * speed - enemy.vx) * 0.2;
+  enemy.rotation += enemy.vx / enemy.r;
 }
 
 function updateBossEnemy(enemy) {
@@ -1345,11 +1527,11 @@ function checkEndState() {
   if (state === "won") return;
   state = "won";
   victoryStartedAt = shimmer;
-  const bonus = (shots + 1) * 250;
+  const bonus = (Number.isFinite(shots) ? shots + 1 : 1) * 250;
   score += bonus;
   burst(W / 2, 180, "#64d46d", 42);
   playJumpSfx("win");
-  updateUI(levelIndex === levels.length - 1 ? "All towers toppled. JUMP JUMP champion!" : "Level cleared. Hit Next.");
+  updateUI(levelIndex === levels.length - 1 ? "The Tide King is defeated! JUMP JUMP champion!" : "Level cleared. Hit Next.");
 }
 
 function hitEnemy(enemy, vx, vy, reason = "hit", impact = Math.hypot(vx, vy)) {
@@ -1378,8 +1560,12 @@ function hitEnemy(enemy, vx, vy, reason = "hit", impact = Math.hypot(vx, vy)) {
     burst(enemy.x, enemy.y, "#ffd44d", 20);
     if (enemy.health <= 0) {
       defeatEnemy(enemy, vx, vy, "boss");
+    } else if (enemy.type === "tide-king" && !enemy.enraged && enemy.health <= enemy.maxHealth / 2) {
+      enemy.enraged = true;
+      whirlpools.push({ x: 770, depth: 285 });
+      updateUI("The Tide King is rolling faster and summoned another whirlpool!");
     } else {
-      updateUI(`Crown boss health: ${Math.ceil((enemy.health / enemy.maxHealth) * 100)}%. Keep launching humans!`);
+      updateUI(`${enemy.name} health: ${Math.ceil((enemy.health / enemy.maxHealth) * 100)}%. Keep launching humans!`);
     }
     return;
   }
@@ -1397,12 +1583,13 @@ function defeatEnemy(enemy, vx, vy, reason = "hit") {
   cameraShake = 8;
   smokePoof(enemy.x, enemy.y);
   updateUI(enemy.isBoss
-    ? "The crown boss is defeated!"
+    ? `${enemy.name} defeated!`
+    : reason === "ceiling" ? "A face crashed into the ceiling!"
     : reason === "fall" ? "A face fell too hard and vanished!" : "Enemy vanished in smoke!");
 }
 
 function resolveBlocks(a, b) {
-  if (a.dead || b.dead) return;
+  if (a.dead || b.dead || a.whirlpool || b.whirlpool) return;
   const overlapX = Math.min(a.x + a.w - b.x, b.x + b.w - a.x);
   const overlapY = Math.min(a.y + a.h - b.y, b.y + b.h - a.y);
   if (overlapX <= 0 || overlapY <= 0) return;
@@ -1496,6 +1683,7 @@ function draw() {
   drawSky();
   drawWeatherBack();
   drawPortalsAndFans();
+  drawWhirlpools();
   drawSlingshot();
   drawBlocks();
   drawEnemies();
@@ -1723,6 +1911,47 @@ function drawPortalsAndFans() {
   }
 }
 
+function drawWhirlpools() {
+  for (const pool of whirlpools) {
+    ctx.save();
+    ctx.translate(pool.x, WHIRLPOOL_CEILING_Y);
+    const current = ctx.createLinearGradient(0, 0, 0, pool.depth);
+    current.addColorStop(0, "#49eeff69");
+    current.addColorStop(1, "#49eeff18");
+    ctx.fillStyle = current;
+    ctx.beginPath();
+    ctx.moveTo(-74, 0);
+    ctx.quadraticCurveTo(-43, pool.depth / 2, -36, pool.depth);
+    ctx.lineTo(36, pool.depth);
+    ctx.quadraticCurveTo(43, pool.depth / 2, 74, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.lineWidth = 3;
+    ctx.shadowColor = "#045979";
+    ctx.shadowBlur = 5;
+    for (let band = 0; band < 9; band += 1) {
+      const progress = ((band / 9 - shimmer * 0.9) % 1 + 1) % 1;
+      const y = pool.depth * progress;
+      const angle = shimmer * 11 + band * 1.35;
+      ctx.strokeStyle = `rgba(193, 251, 255, ${0.98 - progress * 0.58})`;
+      ctx.beginPath();
+      ctx.ellipse(0, y, 72 - progress * 38, 8 + (1 - progress) * 8, 0, angle, angle + Math.PI * 1.36);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#15334d";
+    roundedRect(-82, -22, 164, 21, 9);
+    ctx.fill();
+    ctx.fillStyle = "#43e3fc";
+    roundedRect(-71, -5, 142, 6, 3);
+    ctx.fill();
+    ctx.fillStyle = "#d1fcff";
+    for (let i = -1; i <= 1; i += 1) ctx.fillRect(i * 50 - 6, -16, 12, 4);
+    ctx.restore();
+  }
+}
+
 function drawBlocks() {
   for (const block of blocks) {
     const spec = MATERIALS[block.material] || MATERIALS.red;
@@ -1779,6 +2008,11 @@ function drawEnemies() {
     if (!enemy.alive) continue;
     ctx.save();
     ctx.translate(enemy.x, enemy.y);
+    if (enemy.rolling) {
+      drawRollingFace(enemy);
+      ctx.restore();
+      continue;
+    }
     if (enemy.shield) {
       const pulse = 2 + Math.sin(enemy.faceTime / 8) * 2;
       ctx.fillStyle = "rgba(83, 224, 255, 0.18)";
@@ -1870,6 +2104,48 @@ function drawEnemies() {
     }
     ctx.restore();
   }
+}
+
+function drawRollingFace(enemy) {
+  const r = enemy.r;
+  ctx.rotate(enemy.rotation);
+  const face = ctx.createRadialGradient(-r * 0.3, -r * 0.39, 2, 0, 0, r);
+  face.addColorStop(0, enemy.frozen > 0 ? "#dcfaff" : "#87e5ff");
+  face.addColorStop(0.72, enemy.enraged ? "#2468e9" : "#338ff0");
+  face.addColorStop(1, "#1952a9");
+  ctx.fillStyle = face;
+  ctx.strokeStyle = "#142d61";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  for (const side of [-1, 1]) {
+    const x = side * r * 0.32;
+    ctx.fillStyle = "#f1fcff";
+    ctx.beginPath();
+    ctx.ellipse(x, -r * 0.15, r * 0.17, r * 0.21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#102854";
+    ctx.beginPath();
+    ctx.arc(x + side * 2, -r * 0.09, r * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(side * r * 0.52, -r * 0.33);
+    ctx.lineTo(side * r * 0.18, -r * 0.51);
+    ctx.stroke();
+  }
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.34, r * 0.46);
+  ctx.quadraticCurveTo(0, -r * 0.01, r * 0.34, r * 0.46);
+  ctx.stroke();
+  ctx.fillStyle = "#bdf8ff";
+  ctx.beginPath();
+  ctx.ellipse(r * 0.53, r * 0.25, r * 0.075, r * 0.14, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  if (enemy.isBoss) drawEnemyCrown(r * 0.88);
 }
 
 function drawEnemyCowboyHat(radius) {
@@ -2112,6 +2388,13 @@ function drawEffects() {
       ctx.arc(effect.x, effect.y, 46 * (1.1 - alpha * 0.35), 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (effect.type === "ceiling-crash") {
+      ctx.strokeStyle = "#c5fbff";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.ellipse(effect.x, effect.y, 20 + (25 - effect.life) * 2, 8 + (25 - effect.life), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     if (effect.type === "laser") {
       ctx.strokeStyle = "#ff3b62";
       ctx.lineWidth = 5;
@@ -2165,7 +2448,7 @@ function drawBossHealth() {
   ctx.fillStyle = "#4c1714";
   roundedRect(barX, 46, barWidth, 18, 4);
   ctx.fill();
-  ctx.fillStyle = percent > 0.35 ? "#ef4a3e" : "#ffd44d";
+  ctx.fillStyle = percent <= 0.35 ? "#ffd44d" : boss.rolling ? "#41bafa" : "#ef4a3e";
   roundedRect(barX, 46, barWidth * percent, 18, 4);
   ctx.fill();
   ctx.strokeStyle = "#fff0b0";
@@ -2175,7 +2458,7 @@ function drawBossHealth() {
   ctx.fillStyle = "#fff0b0";
   ctx.font = "900 20px Trebuchet MS";
   ctx.textAlign = "center";
-  ctx.fillText(`CROWN BOSS ${Math.ceil(percent * 100)}%`, W / 2, 38);
+  ctx.fillText(`${boss.name.toUpperCase()} ${Math.ceil(percent * 100)}%`, W / 2, 38);
   ctx.textAlign = "start";
 }
 
@@ -2206,7 +2489,7 @@ function drawOverlay() {
     ctx.fillText("LEVEL CLEARED", W / 2, 116);
     ctx.fillStyle = "#f8f1de";
     ctx.font = "24px Trebuchet MS";
-    ctx.fillText(levelIndex === levels.length - 1 ? "Restart for another run." : "Press Next for a bigger tower.", W / 2, 158);
+    ctx.fillText(levelIndex === levels.length - 1 ? "THE TIDE KING IS DEFEATED!" : "Press Next to keep going.", W / 2, 158);
     const celebrationTime = (shimmer - victoryStartedAt) * 4.4;
     HERO_ORDER.forEach((heroName, index) => {
       drawCelebrationHero(heroName, W / 2 - 240 + index * 160, 470, celebrationTime + index * 0.7);
