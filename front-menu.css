@@ -1,17 +1,94 @@
+.front-board, .front-row, .front-footage {
+  display: grid;
+}
+
+.front-board {
+  min-height: 100%;
+  grid-template-columns: 22fr 56fr 22fr;
+  grid-template-rows: minmax(148px, 39svh) minmax(370px, 1fr);
+  position: relative;
+  isolation: isolate;
+  background: #172640 var(--front-menu-scene) center / cover no-repeat;
+}
+
+.front-footage {
+  position: absolute;
+  inset: 0;
+  grid-template: inherit;
+  pointer-events: none;
+  user-select: none;
+  opacity: .84;
+}
+
+.front-footage > :last-child { grid-column: -2; }
+
+.front-row {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.front-game {
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  text-align: center;
+}
+
+.front-row .front-game { mask-image: linear-gradient(black 83%, transparent); }
+.front-footage > .front-game { mask-image: linear-gradient(to right, black 75%, transparent); }
+.front-footage > :last-child { mask-image: linear-gradient(to left, black 75%, transparent); }
+
+.front-game video, .front-game::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.front-game::after {
+  content: "";
+  background: linear-gradient(transparent 54%, #080e23e6);
+}
+
+.picker-shell .front-game span {
+  position: absolute;
+  inset: auto 8% 15%;
+  z-index: 1;
+  color: #fff5cd !important;
+  font: 400 clamp(1.15rem, 2.35vw, 2.6rem)/1 "Chewy", sans-serif;
+  text-shadow: 0 3px #151327, 0 0 8px #080918;
+}
+
 .picker-shell .picker-front {
+  grid-area: 2 / 2;
+  position: relative;
+  min-width: 0;
   min-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(36px, 8vh, 94px);
-  padding: clamp(26px, 6vw, 90px) 18px max(90px, 10vh);
+  gap: clamp(8px, 2vh, 24px);
+  padding: 24px 10px;
   text-align: center;
-  background:
-    radial-gradient(ellipse at 50% 49%, #0617260a 16%, #0617258c 100%),
-    linear-gradient(180deg, #0c1c3d5c, #08192d12 45%, #0714249c),
-    #172640 var(--front-menu-scene, url("assets/zapman-front-menu.webp")) center / cover no-repeat;
+  background: radial-gradient(ellipse, #07142488, transparent 75%);
 }
+
+.picker-front::before, .picker-front::after {
+  content: "";
+  position: absolute;
+  bottom: 10%;
+  left: 5%;
+  width: 12%;
+  height: 32%;
+  background: linear-gradient(115deg, #fffca1 15%, #ffce39 48%, #ff8e2f 50%);
+  clip-path: polygon(36% 0, 100% 0, 62% 37%, 95% 37%, 14% 100%, 35% 55%, 0 55%);
+  pointer-events: none;
+}
+
+.picker-front::after { left: auto; right: 5%; transform: scaleX(-1); }
 
 .picker-front-heading {
   display: grid;
@@ -22,7 +99,7 @@
 .picker-shell .picker-front .picker-front-title {
   margin: 0;
   color: #fff0ac !important;
-  font: 400 clamp(3.4rem, 12.4vw, 11rem)/.91 "Chewy", "Arial Rounded MT Bold", sans-serif;
+  font: 400 clamp(2rem, min(8.6vw, 13vh), 9rem)/.95 "Chewy", "Arial Rounded MT Bold", sans-serif;
   letter-spacing: -.025em;
   overflow-wrap: anywhere;
   -webkit-text-stroke: clamp(1px, .22vw, 3px) #482631;
@@ -42,7 +119,7 @@
 .picker-shell .picker-front .picker-front-splash {
   margin: 0 .35em 0 0;
   color: #ffe86c !important;
-  font: 400 clamp(1rem, 3.2vw, 2.15rem)/1.15 "Chewy", "Arial Rounded MT Bold", sans-serif;
+  font: 400 clamp(1rem, 1.9vw, 2rem)/1.15 "Chewy", "Arial Rounded MT Bold", sans-serif;
   -webkit-text-stroke: 2px #3b2536;
   paint-order: stroke fill;
   text-shadow: 0 2px 5px #071322;
@@ -51,19 +128,19 @@
 
 .picker-front-actions {
   display: grid;
-  gap: 15px;
-  width: min(100%, 340px);
+  gap: 12px;
+  width: min(60%, 340px);
 }
 
 .picker-shell .picker-front-actions button {
-  min-height: 62px;
-  padding: 12px 22px;
+  min-height: clamp(44px, 7vh, 62px);
+  padding: 7px 4px;
   border: 2px solid #101827;
   border-radius: 15px;
   color: #1c202c !important;
-  font-family: inherit;
+  font-family: "Chewy", sans-serif;
   font-size: clamp(1.25rem, 2.3vw, 1.65rem);
-  font-weight: 900;
+  font-weight: 400;
   line-height: 1.1;
   cursor: pointer;
   touch-action: manipulation;
@@ -81,14 +158,9 @@
 }
 
 .picker-shell .picker-front-actions .front-background-button {
-  justify-self: center;
-  min-height: 44px;
-  padding: 8px 19px;
+  background: linear-gradient(#ab4775, #6a2d61);
   border-color: #b7d5db88;
-  border-radius: 24px;
   color: #f4fcff !important;
-  font-size: 1rem;
-  background: #122337ed;
   box-shadow: 0 4px 10px #05101b66;
 }
 
@@ -143,7 +215,13 @@
 }
 .front-background-done:hover { background: #366582; }
 
-html.zapman-plain-background .picker-shell .picker-front { background: #182733; }
+html:is(.zapman-plain-background, .zapman-monochrome) .front-footage { display: none; }
+html:is(.zapman-plain-background, .zapman-monochrome) .picker-shell .front-board {
+  display: flex;
+  justify-content: center;
+  background: #182733;
+}
+html:is(.zapman-plain-background, .zapman-monochrome) .front-board .picker-front { width: 100%; }
 html.zapman-monochrome .picker-shell .picker-front { background: #fff; }
 html.zapman-monochrome .picker-shell .picker-front-title { color: #000 !important; -webkit-text-stroke: 0; text-shadow: none; }
 html.zapman-monochrome .picker-shell .picker-front-splash { color: #000 !important; -webkit-text-stroke: 0; text-shadow: none; }
@@ -162,8 +240,19 @@ body.mobile-mode .picker-shell.is-front-menu {
 }
 
 @media (max-width: 700px) {
-  .picker-shell .picker-front { background-position: 56% center; }
-  .picker-front-actions { width: min(86%, 320px); }
+  .front-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(112px, 22svh) minmax(320px, 1fr) minmax(112px, 22svh);
+  }
+  .front-board .picker-front { grid-area: 2 / 1 / 3 / -1; }
+  .picker-shell .picker-front .picker-front-title { font-size: 14vw; }
+  .picker-shell .front-game span { font-size: clamp(.9rem, 3.6vw, 1.35rem); }
+  .front-board { background-position: 56% center; }
+  .picker-front-actions { width: min(62%, 300px); }
+}
+
+@media (max-width: 700px) and (orientation: portrait), (max-width: 700px) and (min-height: 531px) {
+  .front-footage > .front-game { grid-row: 3; mask-image: linear-gradient(transparent, black 18%); }
 }
 
 @media (max-width: 500px) {
@@ -172,10 +261,13 @@ body.mobile-mode .picker-shell.is-front-menu {
   .front-background-option span { padding-inline: 10px; }
 }
 
-@media (max-height: 470px) {
-  .picker-shell .picker-front { gap: 36px; padding-block: 28px 48px; }
-  .picker-shell .picker-front .picker-front-title { font-size: clamp(3rem, 11vw, 6.5rem); }
-  .picker-shell .picker-front-actions button { min-height: 54px; }
+@media (max-height: 530px) and (orientation: landscape) {
+  .front-board { grid-template-columns: 22fr 56fr 22fr; grid-template-rows: minmax(88px, 30svh) 1fr; }
+  .front-board .picker-front { grid-area: 2 / 2; padding-block: 10px; }
+  .picker-shell .picker-front .picker-front-title { font-size: 10vh; }
+  .picker-front-actions { gap: 7px; }
+  .picker-shell .picker-front-actions button { font-size: 1.05rem; min-height: 38px; }
+  .picker-shell .front-game span { font-size: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

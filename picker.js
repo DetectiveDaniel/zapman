@@ -676,19 +676,53 @@ function readFrontBackground() {
   }
 }
 
+function frontGamePanel(folder) {
+  const game = gameLibrary.find(game => game.folder === folder);
+  const video = folder === "kiff-o-kart" ? "assets/tutorials/kiff-o-kart.mp4" : `assets/menu-clips/${folder}.mp4`;
+  return `
+    <div class="front-game">
+      <video muted loop playsinline preload="none" poster="${game.preview}" src="${video}" disablepictureinpicture></video>
+      <span>${game.title}</span>
+    </div>`;
+}
+
+function updateFrontVideos() {
+  const settings = displaySettings.get();
+  const paused = settings.declutter || settings.plainBackground || settings.colorBlind ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const video of pickerRoot.querySelectorAll(".front-game video")) {
+    if (paused) video.pause();
+    else video.play().catch(() => { /* The poster stays visible if autoplay is blocked. */ });
+  }
+}
+
+window.addEventListener("zapman-display-change", updateFrontVideos);
+
 function renderFrontMenu() {
   pickerRoot.innerHTML = `
-    <section class="picker-front" style="--front-menu-scene: url('${frontBackground.image}')" aria-labelledby="frontMenuTitle">
+    <section class="front-board" style="--front-menu-scene: url('${frontBackground.image}')" aria-labelledby="frontMenuTitle">
+      <div class="front-footage" aria-hidden="true">
+        <div class="front-row">
+          ${frontGamePanel("zapman")}
+          ${frontGamePanel("hide-n-seek")}
+          ${frontGamePanel("smooth-rooftop-jumper")}
+        </div>
+        ${frontGamePanel("kiff-o-kart")}
+        ${frontGamePanel("super-detective-64")}
+      </div>
+      <div class="picker-front">
       <header class="picker-front-heading">
-        <h1 id="frontMenuTitle" class="picker-front-title">Zapman Games</h1>
+        <h1 id="frontMenuTitle" class="picker-front-title">ZAPMAN.UK</h1>
         <p class="picker-front-splash">Now fun!</p>
       </header>
       <nav class="picker-front-actions" aria-label="Main menu">
         <button class="front-play" type="button" data-picker-action="front-play">Play</button>
         <button class="front-settings" type="button" data-picker-action="settings" aria-haspopup="dialog" aria-controls="displaySettings">Settings</button>
-        <button class="front-background-button" type="button" data-picker-action="background" aria-haspopup="dialog" aria-controls="frontBackgroundDialog">Background</button>
+        <button class="front-background-button" type="button" data-picker-action="background" aria-haspopup="dialog" aria-controls="frontBackgroundDialog">Marketplace</button>
       </nav>
+      </div>
     </section>`;
+  updateFrontVideos();
 }
 
 function openFrontBackgrounds() {
@@ -707,7 +741,7 @@ frontBackgroundDialog.addEventListener("click", (event) => {
   const option = event.target.closest("[data-front-background]");
   if (!option) return;
   frontBackground = frontBackgrounds.find((background) => background.id === option.dataset.frontBackground);
-  pickerRoot.querySelector(".picker-front")?.style.setProperty("--front-menu-scene", `url('${frontBackground.image}')`);
+  pickerRoot.querySelector(".front-board")?.style.setProperty("--front-menu-scene", `url('${frontBackground.image}')`);
   frontBackgroundDialog.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
   option.setAttribute("aria-pressed", "true");
   try {
