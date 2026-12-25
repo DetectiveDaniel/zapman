@@ -1,0 +1,52 @@
+const assert=require("node:assert/strict");
+require("../games/balloon-brigade/model.js");
+let rewards=0;
+const game=BalloonBrigade.create(()=>rewards++);
+const {s}=game;
+function tick(n){for(let i=0;i<n;i++)game.step(1/120);}
+game.toggle();
+tick(120);
+assert(Math.abs(s.x-265)<2 && s.y>210 && s.y<212);
+game.adjust("pressure",1);
+tick(60);
+assert(s.y<200);
+game.toggle();
+const paused=JSON.stringify(s);
+tick(120);
+assert.equal(JSON.stringify(s),paused);
+game.toggle();
+game.adjust("pressure",10);
+tick(240);
+assert.equal(s.mode,"lost");
+game.toggle();
+s.x=625;s.y=275;
+tick(1);
+assert.match(s.reason,/tower/);
+game.toggle();
+s.x=s.birds[0].x;s.y=s.birds[0].y;
+tick(1);
+assert.match(s.reason,/bird/);
+game.toggle();
+s.x=826;s.y=174;
+tick(1);
+assert.equal(s.shield,5);
+s.x=625;s.y=275;
+tick(1);
+assert.equal(s.mode,"flying");
+game.end("End flight");
+assert.equal(s.mode,"lost");
+assert.equal(rewards,0);
+game.toggle();
+s.trails=true;
+game.adjust("speed",30);
+// Fly the entire course using only the pressure and speed controls.
+for(let i=0;i<3000&&s.mode==="flying";i++){
+  const aim=s.x<700?178:s.x<895?147:s.x<1530?112:s.x<2040?155:114;
+  if(i%25===0)game.adjust("pressure",5+Math.round((s.y-aim)/25)-s.pressure);
+  tick(1);
+}
+assert.equal(s.mode,"won");
+assert.equal(s.collected.size,3);
+assert(s.trail.length>400);
+tick(300);
+assert.equal(rewards,1);

@@ -1,0 +1,46 @@
+@font-face{font-family:Chewy;src:url("../../assets/fonts/chewy/Chewy-Regular.ttf")}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:repeating-linear-gradient(0deg,#fdf6df 0 27px,#dce6db 27px 28px);color:#173650;font:bold 16px "Trebuchet MS",sans-serif;padding:58px 12px}
+main{width:min(1120px,100%,151vh);min-width:0}
+header,.panel,.dial,.check,#wind{display:flex;align-items:center;gap:12px}
+header{justify-content:space-between;margin:0 6px 12px}
+h1,h2{font:normal clamp(31px,5vw,60px)/1 Chewy;margin:0;transform:rotate(-2deg)}
+em{font-style:normal;color:#e45537}
+.track{position:relative;width:35%;height:13px;border:3px solid;border-radius:20px;background:white}
+.track span{display:block;height:100%;background:#16bd99;border-radius:10px}
+.track b{position:absolute;bottom:0;right:-6px;font-size:26px}
+#arrow{font-size:28px;text-align:center;background:#fffdf2;border:3px solid;border-radius:50%;width:44px;line-height:38px}
+.stage,.panel,#message{border:4px solid;border-radius:20px;box-shadow:0 5px #173650;background:#fffced}
+.stage{position:relative;overflow:hidden;isolation:isolate}
+svg{display:block;width:100%;touch-action:none}
+#message{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%) rotate(-1deg);width:min(400px,89%);text-align:center;padding:20px}
+h2{font-size:clamp(26px,4vw,42px);transform:none}
+p{margin:12px auto;line-height:1.4}
+#status:not(:empty){position:absolute;top:12px;left:12px;padding:7px 14px;border-radius:20px;color:white;background:#135e61}
+.panel{margin-top:16px;padding:15px;justify-content:space-evenly;flex-wrap:wrap;gap:14px}
+button,.check{user-select:none;touch-action:manipulation;cursor:pointer}
+button{background:#ffda60;color:inherit;font:inherit;border:3px solid;border-radius:10px;box-shadow:0 3px;padding:10px}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:none}
+button:disabled{opacity:.52;cursor:default}
+button:hover:not(:disabled){background:#ffbe47}
+#start{font:24px Chewy;padding:6px 28px}
+#quit{background:#ffded0;color:#8e3228;font-size:14px}
+.dial{gap:7px}
+.dial button{width:42px;padding:6px 0;font-size:21px}
+output{font-variant-numeric:tabular-nums;text-align:center}
+#speed{min-width:61px}
+#pressure{min-width:17px}
+.check{gap:6px}
+input{width:21px;height:21px;accent-color:#167965}
+footer{text-align:center;margin:20px 0 0;font-size:14px}
+@media(max-width:670px), (max-height:530px){
+  .panel{padding:10px 6px;gap:10px;font-size:14px}
+  .track{display:none}
+  #message{padding:10px;top:50%}
+  #message p{font-size:14px;margin:6px}
+  #start{font-size:19px}
+  footer{font-size:12px}
+}
+.zapman-mobile-game main{width:100%;padding-bottom:135px}
+.zapman-mobile-game .track{display:none}
+.zapman-mobile-game h1{font-size:30px}

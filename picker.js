@@ -34,6 +34,14 @@ const gameLibrary = [
     summary: "Join Sapphire's quest across sixteen levels. Find thought vials, return from Powerless to fix your watch, then enter Cries of the Parasings: a rainforest with fast eagles, shrinking and growing, but no lasers. Then enter Level 11, The Shadow Dimension: thick fog, your own chasing shadow and lights to guide your escape. Return to Sapphire for Level 12, The Last Stand: punching attackers and a machine with five-second control rays. Level 13, The Waistlanders, has cockroaches throwing TVs, books, toys, food and water bottles. Outrun the Empty People, escape a doomed shuttle and face NOVAPOCALYPSE in The Starving Darkness. Arrows/WASD move, C shrinks, J/Space fires in combat levels. Skip Level advances the story.",
   },
   {
+    folder: "balloon-brigade",
+    title: "Balloon Brigade",
+    preview: "games/balloon-brigade/preview.svg",
+    theme: "#16435a",
+    accent: "#ffca49",
+    summary: "Fly over the rooftops to the finish sign. Use left and right to change speed and up and down to adjust air pressure. Dodge birds and buildings, grab ! boxes for invincibility and paint a rainbow trail across the sky.",
+  },
+  {
     folder: "browny-city",
     title: "Browny City",
     preview: "games/browny-city/preview.svg",
