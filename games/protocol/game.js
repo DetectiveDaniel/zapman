@@ -38,7 +38,7 @@ function updateMapButtons(){
     b.disabled=locked;b.classList.toggle("locked",locked);
   });
 }
-function completeProtocol(id,message){completedProtocols.add(id);setScene("hub");objectiveEl.textContent=message+" • SPACE for map";}
+function completeProtocol(id,message){if(!completedProtocols.has(id)) globalThis.ZapmanWallet?.award();completedProtocols.add(id);setScene("hub");objectiveEl.textContent=message+" • SPACE for map";}
 function openMap(){ if(scene==="hub"){updateMapButtons();mapEl.classList.toggle("hidden");} }
 document.querySelector("#playButton").onclick=()=>{title.classList.add("hidden");hud.classList.remove("hidden");setScene("meadow")};
 document.querySelector("#closeMap").onclick=()=>mapEl.classList.add("hidden");

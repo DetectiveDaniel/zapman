@@ -1648,6 +1648,7 @@ function tickFinalCloudEnding() {
     finalCloudEnding.fade = Math.min(1, (finalCloudEnding.timer - 105) / 55);
   }
   if (finalCloudEnding.timer > 170) {
+    globalThis.ZapmanWallet?.award();
     finalCloudEnding = null;
     showMainMenu();
   }
@@ -3613,6 +3614,7 @@ function checkWin() {
 }
 
 function advanceLevel() {
+  if (currentLevel !== 21) globalThis.ZapmanWallet?.award();
   if (currentLevel === 1) {
     loadLevel(2, "LEVEL 2!");
     burst(player.x + 24, player.y + 24, "#ffd028", 80);

@@ -525,6 +525,7 @@ levels.push(
 let levelIndex = 0;
 let gameStarted = false;
 let score = 0;
+const endlessHeroes = window.ZapmanDisplay?.get().endlessHeroes;
 let shots = 0;
 let blocks = [];
 let enemies = [];
@@ -789,7 +790,7 @@ function makeEnemy(x, y, type = "normal", weapon = null, options = {}) {
 function resetLevel(keepScore = true) {
   const data = levels[levelIndex];
   const bossLevel = isBossLevel();
-  shots = bossLevel ? Infinity : HERO_ORDER.length;
+  shots = bossLevel || endlessHeroes ? Infinity : HERO_ORDER.length;
   blocks = data.blocks.map((b) => makeBlock(...b));
   enemies = data.enemies.map((e) => Array.isArray(e) ? makeEnemy(...e) : makeEnemy(e.x, e.y, e.type, e.weapon, e));
   if (bossLevel) {
@@ -996,7 +997,7 @@ function pointerUp() {
     return;
   }
   const hero = HEROES[player.hero];
-  const endlessHumans = isBossLevel();
+  const endlessHumans = isBossLevel() || endlessHeroes;
   if (!endlessHumans) {
     usedHeroes.add(player.hero);
   }
@@ -1526,6 +1527,7 @@ function checkEndState() {
   if (enemies.some((enemy) => enemy.alive)) return;
   if (state === "won") return;
   state = "won";
+  globalThis.ZapmanWallet?.award();
   victoryStartedAt = shimmer;
   const bonus = (Number.isFinite(shots) ? shots + 1 : 1) * 250;
   score += bonus;

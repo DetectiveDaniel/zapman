@@ -102,6 +102,7 @@ function resetGame() {
 function startLevelTwo() {
   state.level = 2;
   state.wave = 2;
+  globalThis.ZapmanWallet?.award();
   state.waveTimer = 0;
   state.spawnTimer = 1;
   state.enemies = [];

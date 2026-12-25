@@ -820,6 +820,7 @@ function update(dt) {
   const playerCenterY = player.y + player.h / 2;
   const reachedPortal = playerCenterX > portalX - portal.w / 2 && Math.abs(playerCenterY - portal.y) < portal.h / 2;
   if (reachedPortal && !won) {
+    globalThis.ZapmanWallet?.award();
     if (levelIndex < levels.length - 1) {
       levelIndex++;
       spawnSmoke(player.x + player.w / 2, player.y + 16);

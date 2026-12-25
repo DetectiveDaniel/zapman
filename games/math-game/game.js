@@ -106,6 +106,7 @@ function startGame() {
 }
 
 function finishGame() {
+  if (game.started && game.score > 0) globalThis.ZapmanWallet?.award();
   game.started = false;
   game.question = null;
   problemEl.textContent = "Time!";

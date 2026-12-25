@@ -270,6 +270,7 @@ function showNextLevel() {
   messageTextEl.textContent = drain ? "Into the flooded tunnels! Watch for bubbles: underwater monsters pop out of drain holes. Dodge swooping bats, zap waterproof robots and find the exit!" : "The night shift is even sillier. Find the grey Super Silly Blaster near the end—its giant shots defeat anything in one hit!";
   startButton.textContent = drain ? "ENTER THE DRAIN!" : "START LEVEL 2!";
   sfx("level");
+  globalThis.ZapmanWallet?.award();
 }
 
 function handleStartButton() {
@@ -282,6 +283,7 @@ function handleStartButton() {
 }
 
 function endGame(won) {
+  if (won) globalThis.ZapmanWallet?.award();
   state.mode = won ? "won" : "lost";
   messageEl.classList.remove("hidden");
   messageTitleEl.textContent = won ? "ALL THREE LEVELS SAVED!" : "BILLIE GOT BONKED!";

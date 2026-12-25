@@ -7,21 +7,36 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="apple-touch-icon" href="favicon.png">
     <link rel="stylesheet" href="styles.css">
-    <link rel="stylesheet" href="front-menu.css?v=video-menu">
+    <link rel="stylesheet" href="front-menu.css?v=paint">
     <link rel="stylesheet" href="settings-layout.css">
+    <link rel="stylesheet" href="marketplace.css">
     <link rel="stylesheet" href="advent-calendar.css?v=pixel-5">
-    <script src="display-settings.js?v=cheats"></script>
+    <script src="display-settings.js?v=coins"></script>
     <script src="educational-questions.js"></script>
     <script src="educational-mode.js?v=front-menu"></script>
   </head>
   <body>
     <div id="gamePicker" class="picker-shell" aria-label="Game picker"></div>
+    <dialog id="marketplace" aria-labelledby="marketTitle">
+      <header>
+        <h2 id="marketTitle">Marketplace</h2>
+        <output id="marketCoins" style="color:#ffdf76;font-weight:bold"></output>
+        <form method="dialog"><button aria-label="Close Marketplace">×</button></form>
+      </header>
+      <nav aria-label="Marketplace">
+        <button data-market="all">Add-ons</button>
+        <button data-market="enabled">Enabled</button>
+        <button data-market="backgrounds" aria-haspopup="dialog">Backgrounds</button>
+      </nav>
+      <div id="marketContent"></div>
+    </dialog>
 
     <dialog id="frontBackgroundDialog" class="front-background-dialog" aria-labelledby="frontBackgroundTitle">
       <h2 id="frontBackgroundTitle">Marketplace · Free menu backgrounds</h2>
       <p class="front-background-accessibility" hidden>Your current display settings hide the menu artwork.</p>
       <div class="front-background-options" role="group" aria-label="Background choices"></div>
       <form method="dialog">
+        <button class="front-background-done" type="button" id="drawBackground" aria-haspopup="dialog">Draw your own</button>
         <button class="front-background-done" type="submit">Done</button>
       </form>
     </dialog>
@@ -88,7 +103,24 @@
     <script id="zapman-christmas-script" src="christmas-pack.js?v=daily-locks-8"></script>
     <script src="advent-calendar.js?v=daily-locks-5"></script>
     <script src="tutorials.js"></script>
-    <script src="picker.js?v=video-menu"></script>
+    <dialog id="paintDialog" class="front-background-dialog" aria-labelledby="paintTitle">
+      <h2 id="paintTitle">Draw your background</h2>
+      <div class="paint-tools">
+        <label>Colour <input type="color" id="paintColour" value="#1671df"></label>
+        <label>Size <input type="range" id="paintSize" min="2" max="96" value="14"></label>
+        <button type="button" id="paintFill">Fill canvas</button>
+        <button type="button" id="paintUndo">Undo</button>
+        <button type="button" id="paintClear">Clear</button>
+      </div>
+      <canvas id="paintCanvas" width="960" height="540" aria-label="Draw here with your mouse, pen or finger"></canvas>
+      <p id="paintStatus" role="status"></p>
+      <form method="dialog">
+        <button class="front-background-done">Cancel</button>
+        <button type="button" id="paintSave" class="front-background-done">Save &amp; use</button>
+      </form>
+    </dialog>
+    <script src="picker.js?v=kart-menu"></script>
+    <script src="marketplace.js?v=coins"></script>
     <script src="arcade-audio.js"></script>
     <script src="game.js"></script>
     <script src="arcade-audio-adapters.js"></script>

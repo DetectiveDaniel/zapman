@@ -31,7 +31,7 @@ const gameLibrary = [
     preview: "games/zapman/preview.svg",
     theme: "#14243f",
     accent: "#f8d458",
-    summary: "Join Sapphire's quest across thirteen levels. Find thought vials, return from Powerless to fix your watch, then enter Cries of the Parasings: a rainforest with fast eagles, shrinking and growing, but no lasers. Then enter Level 11, The Shadow Dimension: thick fog, your own chasing shadow and lights to guide your escape. Return to Sapphire for Level 12, The Last Stand: punching attackers and a machine with five-second control rays. Level 13, The Waistlanders, has cockroaches throwing TVs, books, toys, food and water bottles. Arrows/WASD move, C shrinks, J/Space fires in combat levels. Skip Level advances the story.",
+    summary: "Join Sapphire's quest across sixteen levels. Find thought vials, return from Powerless to fix your watch, then enter Cries of the Parasings: a rainforest with fast eagles, shrinking and growing, but no lasers. Then enter Level 11, The Shadow Dimension: thick fog, your own chasing shadow and lights to guide your escape. Return to Sapphire for Level 12, The Last Stand: punching attackers and a machine with five-second control rays. Level 13, The Waistlanders, has cockroaches throwing TVs, books, toys, food and water bottles. Outrun the Empty People, escape a doomed shuttle and face NOVAPOCALYPSE in The Starving Darkness. Arrows/WASD move, C shrinks, J/Space fires in combat levels. Skip Level advances the story.",
   },
   {
     folder: "browny-city",
@@ -435,6 +435,8 @@ const frontBackgrounds = [
   { id: "neon", name: "Neon City", image: "assets/zapman-menu-neon-city.webp" }
 ];
 const frontBackgroundKey = "zapman-front-background";
+const drawingKey = "zapman-menu-drawing";
+const drawing = { id: "drawing", name: "My drawing", image: "" };
 let frontBackground = readFrontBackground();
 const frontBackgroundDialog = document.querySelector("#frontBackgroundDialog");
 let selectedGame = gameLibrary.find((game) => game.folder === "parkourz");
@@ -669,6 +671,11 @@ function changeMenu(screen) {
 
 function readFrontBackground() {
   try {
+    const png = localStorage.getItem(drawingKey);
+    if (png && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(png)) {
+      drawing.image = png;
+      frontBackgrounds.push(drawing);
+    }
     const saved = localStorage.getItem(frontBackgroundKey);
     return frontBackgrounds.find((background) => background.id === saved) || frontBackgrounds[0];
   } catch {
@@ -678,7 +685,7 @@ function readFrontBackground() {
 
 function frontGamePanel(folder) {
   const game = gameLibrary.find(game => game.folder === folder);
-  const video = folder === "kiff-o-kart" ? "assets/tutorials/kiff-o-kart.mp4" : `assets/menu-clips/${folder}.mp4`;
+  const video = `assets/menu-clips/${folder}.mp4`;
   return `
     <div class="front-game">
       <video muted loop playsinline preload="none" poster="${game.preview}" src="${video}" disablepictureinpicture></video>
@@ -688,7 +695,7 @@ function frontGamePanel(folder) {
 
 function updateFrontVideos() {
   const settings = displaySettings.get();
-  const paused = settings.declutter || settings.plainBackground || settings.colorBlind ||
+  const paused = frontBackground === drawing || settings.declutter || settings.plainBackground || settings.colorBlind ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   for (const video of pickerRoot.querySelectorAll(".front-game video")) {
     if (paused) video.pause();
@@ -700,7 +707,7 @@ window.addEventListener("zapman-display-change", updateFrontVideos);
 
 function renderFrontMenu() {
   pickerRoot.innerHTML = `
-    <section class="front-board" style="--front-menu-scene: url('${frontBackground.image}')" aria-labelledby="frontMenuTitle">
+    <section class="front-board" data-scene="${frontBackground.id}" style="--front-menu-scene: url('${frontBackground.image}')" aria-labelledby="frontMenuTitle">
       <div class="front-footage" aria-hidden="true">
         <div class="front-row">
           ${frontGamePanel("zapman")}
@@ -718,7 +725,7 @@ function renderFrontMenu() {
       <nav class="picker-front-actions" aria-label="Main menu">
         <button class="front-play" type="button" data-picker-action="front-play">Play</button>
         <button class="front-settings" type="button" data-picker-action="settings" aria-haspopup="dialog" aria-controls="displaySettings">Settings</button>
-        <button class="front-background-button" type="button" data-picker-action="background" aria-haspopup="dialog" aria-controls="frontBackgroundDialog">Marketplace</button>
+        <button class="front-background-button" type="button" data-picker-action="market" aria-haspopup="dialog" aria-controls="marketplace">Marketplace</button>
       </nav>
       </div>
     </section>`;
@@ -726,6 +733,7 @@ function renderFrontMenu() {
 }
 
 function openFrontBackgrounds() {
+  document.querySelector("#drawBackground").textContent = drawing.image ? "Edit my drawing" : "Draw your own";
   frontBackgroundDialog.querySelector(".front-background-options").innerHTML = frontBackgrounds.map((background) => `
     <button type="button" class="front-background-option" data-front-background="${background.id}" aria-pressed="${background === frontBackground}">
       <img src="${background.image}" alt="" decoding="async">
@@ -740,16 +748,121 @@ function openFrontBackgrounds() {
 frontBackgroundDialog.addEventListener("click", (event) => {
   const option = event.target.closest("[data-front-background]");
   if (!option) return;
-  frontBackground = frontBackgrounds.find((background) => background.id === option.dataset.frontBackground);
-  pickerRoot.querySelector(".front-board")?.style.setProperty("--front-menu-scene", `url('${frontBackground.image}')`);
+  selectFrontBackground(frontBackgrounds.find(background => background.id === option.dataset.frontBackground));
   frontBackgroundDialog.querySelector('[aria-pressed="true"]').setAttribute("aria-pressed", "false");
   option.setAttribute("aria-pressed", "true");
+});
+
+function selectFrontBackground(background) {
+  frontBackground = background;
+  const board = pickerRoot.querySelector(".front-board");
+  board.dataset.scene = background.id;
+  board.style.setProperty("--front-menu-scene", `url('${background.image}')`);
+  updateFrontVideos();
   try {
     localStorage.setItem(frontBackgroundKey, frontBackground.id);
   } catch {
     // Keep the selection for this visit when browser storage is unavailable.
   }
-});
+}
+
+function setupBackgroundPainter() {
+  const dialog = document.querySelector("#paintDialog");
+  const canvas = dialog.querySelector("canvas");
+  const brush = canvas.getContext("2d");
+  const colour = dialog.querySelector("#paintColour");
+  const size = dialog.querySelector("#paintSize");
+  const undo = dialog.querySelector("#paintUndo");
+  const status = dialog.querySelector("#paintStatus");
+  const history = [];
+  let pointer = null;
+
+  function remember() {
+    if (history.length === 8) history.shift();
+    history.push(brush.getImageData(0, 0, canvas.width, canvas.height));
+    undo.disabled = false;
+  }
+
+  function fill(colour) {
+    brush.fillStyle = colour;
+    brush.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  document.querySelector("#drawBackground").addEventListener("click", async () => {
+    history.length = 0;
+    undo.disabled = true;
+    status.textContent = "";
+    fill("#ffffff");
+    if (drawing.image) {
+      const saved = new Image();
+      saved.src = drawing.image;
+      try {
+        await saved.decode();
+        brush.drawImage(saved, 0, 0);
+      } catch {
+        status.textContent = "Your saved picture couldn't load. Saving will replace it.";
+      }
+    }
+    if (frontBackgroundDialog.open && !dialog.open) dialog.showModal();
+  });
+
+  function point(event) {
+    const rect = canvas.getBoundingClientRect();
+    return [(event.clientX - rect.left) * canvas.width / rect.width,
+      (event.clientY - rect.top) * canvas.height / rect.height];
+  }
+
+  canvas.addEventListener("pointerdown", event => {
+    if (pointer !== null || event.button !== 0) return;
+    pointer = event.pointerId;
+    canvas.setPointerCapture(pointer);
+    remember();
+    brush.lineCap = "round";
+    brush.lineWidth = size.valueAsNumber;
+    brush.strokeStyle = colour.value;
+    const [x, y] = point(event);
+    brush.beginPath();
+    brush.moveTo(x, y);
+    brush.lineTo(x, y);
+    brush.stroke();
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (event.pointerId !== pointer) return;
+    const [x, y] = point(event);
+    brush.lineTo(x, y);
+    brush.stroke();
+    brush.beginPath();
+    brush.moveTo(x, y);
+  });
+  canvas.addEventListener("lostpointercapture", () => { pointer = null; });
+  dialog.addEventListener("close", () => {
+    pointer = null;
+    history.length = 0;
+  });
+  dialog.querySelector("#paintFill").onclick = () => { remember(); fill(colour.value); };
+  dialog.querySelector("#paintClear").onclick = () => { remember(); fill("#ffffff"); };
+  undo.onclick = () => {
+    brush.putImageData(history.pop(), 0, 0);
+    undo.disabled = history.length === 0;
+  };
+  dialog.querySelector("#paintSave").onclick = () => {
+    const png = canvas.toDataURL();
+    try {
+      localStorage.setItem(drawingKey, png);
+    } catch {
+      status.textContent = "Couldn't save. Allow browser storage or free up space and try again.";
+      return;
+    }
+    if (!drawing.image) frontBackgrounds.push(drawing);
+    drawing.image = png;
+    selectFrontBackground(drawing);
+    dialog.close();
+    frontBackgroundDialog.close();
+    document.querySelector("#marketplace").close();
+  };
+}
+
+setupBackgroundPainter();
 
 function renderLibrary() {
   pickerRoot.style.setProperty("--picker-bg", "#ffd817");
@@ -1053,7 +1166,7 @@ pickerRoot.addEventListener("click", (event) => {
 
   const action = event.target.closest("[data-picker-action]")?.dataset.pickerAction;
   if (action === "settings") { openSettings(); return; }
-  if (action === "background") { openFrontBackgrounds(); return; }
+  if (action === "market") { openMarketplace(); return; }
   if (action === "vip") { openVipRoom(); return; }
   if (action === "front-play") { changeMenu("library"); return; }
   if (action === "front") { changeMenu("front"); return; }
@@ -1153,6 +1266,8 @@ function restoreMenu() {
   clearTimeout(loadingTimer);
   clearInterval(countdownTicker);
   stopDinoGame();
+  document.querySelector("#paintDialog").close();
+  document.querySelector("#marketplace").close();
   if (frontBackgroundDialog.open) frontBackgroundDialog.close();
   document.body.classList.remove("mobile-game-active");
   document.querySelector(".root-mobile-toolbar")?.remove();

@@ -416,6 +416,7 @@ function submitAnswer(event) {
 }
 
 function nextLevel() {
+  globalThis.ZapmanWallet?.award();
   if (currentLevel === levels.length - 1) {
     promptText.textContent = "You beat MATH JUMPER!";
     feedbackText.textContent = "Champion";

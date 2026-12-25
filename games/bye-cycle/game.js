@@ -153,6 +153,7 @@
     document.querySelector("#resume").hidden = !paused; overlay.hidden = false;
   }
   function finishRace() {
+    globalThis.ZapmanWallet?.award();
     player.place = ++finishCount; finishTime = elapsed; state = "finished"; keys.clear();
     const oldBest = Number(bestTimes[selected]);
     const newBest = !oldBest || finishTime < oldBest;

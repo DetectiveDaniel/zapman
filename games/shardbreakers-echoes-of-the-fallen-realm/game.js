@@ -337,7 +337,8 @@ function update(dt) {
     startButton.textContent = "Try Again";
   }
 
-  if (rifts.length === 0) {
+  if (running && rifts.length === 0) {
+    globalThis.ZapmanWallet?.award();
     running = false;
     overlay.classList.remove("hidden");
     overlay.querySelector("h2").textContent = "Realm Restored";

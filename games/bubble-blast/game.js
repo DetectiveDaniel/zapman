@@ -370,6 +370,7 @@ function updateHud() {
 function checkLevelUp() {
   if (state.level === 1 && state.score >= 2000) {
     state.level = 2;
+    globalThis.ZapmanWallet?.award();
     playLevelUp();
     state.levelBannerTimer = 2.4;
     burst(canvas.width / 2, canvas.height / 2, colors[1], 46);

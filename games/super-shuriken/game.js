@@ -238,6 +238,7 @@
     for (const robot of robots) if (!robot.dead) killRobot(robot);
     lasers = [];
     // The rest of this timed wave is cleared too, including unspawned robots.
+    if (clearedWave !== wave) globalThis.ZapmanWallet?.award();
     clearedWave = wave;
     const side = shuriken.x >= player.x ? 1 : -1;
     const x = Math.max(70, Math.min(W - 70, shuriken.x - side * 90));
@@ -383,7 +384,9 @@
   function update(dt) {
     if (state !== "playing") return;
     elapsed += dt;
-    wave = 1 + Math.floor(elapsed / 19);
+    const nextWave = 1 + Math.floor(elapsed / 19);
+    if (nextWave > wave && clearedWave !== wave) globalThis.ZapmanWallet?.award();
+    wave = nextWave;
     if (wave !== previousWave) {
       previousWave = wave;
       bannerText = `WAVE ${wave}`;

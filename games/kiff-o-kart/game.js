@@ -131,7 +131,11 @@ function suffix(n) {
   return `${n}${['th', 'st', 'nd', 'rd'][Math.min(n % 10, 4)] || 'th'}`;
 }
 
-function randPower() {
+const speedyBolt = { id: 'speedy', label: 'Speedy Bolt', color: '#26eaff' };
+const speedyEnabled = window.ZapmanDisplay?.get().speedyKart;
+
+function randPower(forPlayer = false) {
+  if (forPlayer && speedyEnabled && Math.random() < .25) return speedyBolt;
   return powers[Math.floor(Math.random() * powers.length)];
 }
 
@@ -323,6 +327,11 @@ function resetRace() {
     active: null,
     bob: [0, Math.PI]
   };
+  if (speedyEnabled && !spleefMode) {
+    slotState.active = speedyBolt;
+    slotState.slots[0] = speedyBolt;
+    itemEl.textContent = 'Speedy Bolt ready · Space';
+  }
   drawSlots();
   updateHud();
 }
@@ -459,6 +468,7 @@ function finishRace() {
   const place = getPlace();
   if (!spleefMode) {
     startFinishSequence(place);
+    globalThis.ZapmanWallet?.award();
     return;
   }
   const limit = spleefLimit();
@@ -469,6 +479,7 @@ function finishRace() {
     return;
   }
   spleefLevel++;
+  globalThis.ZapmanWallet?.award();
   currentCourse = randomCourse();
   resetRace();
   running = true;
@@ -519,6 +530,7 @@ function applyPower(power) {
   if (!power) return;
   player.effect = power.id;
   player.effectTime = power.id === 'doom' ? 11 : 7;
+  if (power.id === 'speedy') player.speed = 920;
   player.wing = 0;
   itemEl.textContent = `Power: ${power.label}`;
   if (power.id === 'flower') player.fireAmmo = 6;
@@ -544,11 +556,11 @@ function clearPower() {
 }
 
 function startSlots() {
-  if (slotState.spinning) return;
+  if (slotState.spinning || slotState.active?.id === 'speedy') return;
   slotState.spinning = true;
   slotState.timer = 1.25 + Math.random() * .7;
   slotState.active = null;
-  slotState.slots = [randPower(), randPower()];
+  slotState.slots = [randPower(true), randPower(true)];
   itemEl.textContent = 'Power: choosing...';
 }
 
@@ -685,6 +697,10 @@ function updatePlayer(dt) {
 
   let max = player.maxSpeed;
   let accel = 420;
+  if (player.effect === 'speedy') {
+    max = 920;
+    accel = 900;
+  }
   if (player.effect === 'star') max = 760;
   if (player.effect === 'leaf') max = 620;
   if (player.effect === 'red') max = 455;
@@ -855,8 +871,8 @@ function updateSlots(dt) {
   slotState.timer -= dt;
   slotState.bob[0] += dt * 8;
   slotState.bob[1] += dt * 8.8;
-  if (Math.random() < .38) slotState.slots[0] = randPower();
-  if (Math.random() < .38) slotState.slots[1] = randPower();
+  if (Math.random() < .38) slotState.slots[0] = randPower(true);
+  if (Math.random() < .38) slotState.slots[1] = randPower(true);
   if (slotState.timer <= 0) {
     slotState.spinning = false;
     slotState.active = Math.random() < .5 ? slotState.slots[0] : slotState.slots[1];
@@ -941,7 +957,8 @@ function updateHud() {
   placeEl.textContent = screen === 'race' ? `Place ${suffix(place)}` : 'Place --';
   raceLap.textContent = lapText;
   racePlace.textContent = suffix(place);
-  raceSpeed.textContent = `${Math.round(player.speed)}`;
+  const boltTime = player.effect === 'speedy' ? ` ⚡ ${Math.ceil(player.effectTime)}s` : '';
+  raceSpeed.textContent = `${Math.round(player.speed)}${boltTime}`;
 }
 
 function draw() {
@@ -1406,6 +1423,18 @@ function drawPlayerKart() {
   const lift = Math.max(jumpArc * (250 + 70 * player.jumpPower), celebrationJump);
   const kartX = W / 2 + player.x * 360;
   const kartY = H - 88 - lift;
+  if (player.effect === 'speedy') {
+    ctx.save();
+    ctx.strokeStyle = speedyBolt.color;
+    ctx.lineWidth = 6;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(kartX + side * 75, kartY);
+      ctx.lineTo(kartX + side * 125, kartY + 105);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   drawKart3D(kartX, kartY, player.scale * 2.15, player, true);
   if ((player.jumpPose > 0 || finishState?.phase === 'jump') && player.img) drawDriverPose(kartX, kartY - 120 * player.scale, player.scale * 1.35);
   if (player.breakdown > 0) drawBreakdownSputter(kartX, kartY, player.scale);
@@ -1878,7 +1907,14 @@ function drawPowerIcon(g, power, x, y, s) {
   g.save();
   g.translate(x, y);
   g.scale(s, s);
-  if (power.id === 'doom') {
+  if (power.id === 'speedy') {
+    g.fillStyle = power.color;
+    g.strokeStyle = '#103354';
+    g.lineWidth = 3;
+    const bolt = new Path2D('M 0 -32 H 22 L 5 -5 H 22 L -15 32 L -6 6 H -23 Z');
+    g.fill(bolt);
+    g.stroke(bolt);
+  } else if (power.id === 'doom') {
     drawRottenIcon(g);
   } else if (power.id === 'flower') {
     g.fillStyle = '#35b84b';

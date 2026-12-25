@@ -1080,6 +1080,7 @@ function completeMission(text) {
   }
 
   gameWon = true;
+  globalThis.ZapmanWallet?.award();
   playHideSound("win");
   nextLevel.disabled = false;
   renderList();

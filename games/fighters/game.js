@@ -261,6 +261,7 @@ function update(dt) {
 
   if (player.x > world.width - 160) {
     won = true;
+    globalThis.ZapmanWallet?.award();
     gameOver = true;
     messageEl.textContent = "Finish line reached! You win!";
     playSting(true);

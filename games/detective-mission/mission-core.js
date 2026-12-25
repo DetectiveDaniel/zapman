@@ -155,6 +155,7 @@
         this.waveCleared=true;this.clue={x:clamp(p.x,-9,9),z:p.z+5.5};this.emit('clueReady');
       }
       if(this.clue&&distance(p,this.clue)<1.5) {
+        globalThis.ZapmanWallet?.award();
         this.files++;this.score+=250;this.clue=null;p.health=Math.min(100,p.health+20);this.emit('collect',{files:this.files});
         if(this.files===3){this.state='won';this.emit('won');}
         else {this.guards=[];this.spawnWave();}

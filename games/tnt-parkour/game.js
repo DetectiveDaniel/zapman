@@ -630,6 +630,7 @@ function update(dt) {
   });
 
   if (overlaps(player, finish) && !won && !gameOver) {
+    globalThis.ZapmanWallet?.award();
     if (currentLevel === 1) {
       startLevelTwo();
       return;

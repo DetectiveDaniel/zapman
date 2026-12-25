@@ -294,6 +294,7 @@ function destroyEnemy(enemy) {
 }
 
 function advanceMission() {
+  globalThis.ZapmanWallet?.award();
   state.missionIndex += 1;
   state.missionKills = 0;
   state.player.missiles = Math.min(6, state.player.missiles + 2);

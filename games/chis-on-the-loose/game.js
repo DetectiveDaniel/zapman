@@ -44,7 +44,8 @@ let levelCleared = false;
 let won = false;
 let distance = 0;
 let fish = 0;
-let lives = 3;
+const startingLives = window.ZapmanDisplay?.get().extraHearts ? 5 : 3;
+let lives = startingLives;
 let speed = 4.4;
 let speedLevel = 0;
 let pillowLevel = 0;
@@ -257,7 +258,7 @@ function resetGame(nextLevel = level) {
   levelCleared = false;
   won = false;
   distance = 0;
-  lives = 3;
+  lives = startingLives;
   speed = baseSpeed();
   messageTimer = 120;
   hitTimer = 0;
@@ -292,6 +293,7 @@ function finishX() {
 function finishLevel() {
   running = false;
   levelCleared = true;
+  globalThis.ZapmanWallet?.award();
   won = level === levels.length;
   chi.meow = 0;
   hitTimer = 0;

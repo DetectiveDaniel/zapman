@@ -5,7 +5,16 @@
   const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   const bounds = (actor) => ({ x: actor.x - actor.w / 2, y: actor.y - actor.h, w: actor.w, h: actor.h });
   const playingStages = ["city", "wardrobe", "field", "mind", "contestants", "arena", "thoughtExit", "volcano", "colosseum", "romanExit", "sea", "powerless", "repairedHome", "rainforest", "shadow", "lastStand", "waistlanders"];
-  function create({ random = Math.random, storage = null, cheatEnabled = () => false } = {}) {
+  playingStages.push("empty", "shuttle", "abyss", "swarm", "timithus", "grab");
+  const exits = {
+    city: "wardrobeHome", wardrobe: "wardrobeCured", field: "homeArrival", mind: "vialReturn",
+    thoughtExit: "volcanoGate", volcano: "colosseumGate", romanExit: "romanPortal",
+    sea: "powerlessGate", powerless: "powerlessReturn", rainforest: "darknessWarning",
+    shadow: "shadowReturn", lastStand: "waistlandersGate", waistlanders: "empty",
+    empty: "shuttle", shuttle: "warning", grab: "ending"
+  };
+  function create({ random = Math.random, storage = null, cheatEnabled = () => false, award = () => {} } = {}) {
+    let skipping = false, skippedCombat = false;
     const keys = new Set();
     const state = { stage: "watch", level: 1, time: 0, elapsed: 0, paused: false, health: 5, tiny: false, hurt: 0, portalColor: palettes[0], portalIndex: -1, notice: "", noticeTime: 0, lasers: [], robots: [], shadows: [], beacons: [], width: 4400, height: 900, finishX: 4160, player: { x: 170, y: 424, w: 28, h: 46, dir: 1, moving: false }, obstacles: [] };
     function choosePortal() {
@@ -17,6 +26,10 @@
       try { storage?.setItem("zapman-last-portal", String(state.portalIndex)); } catch { /* Storage is optional. */ }
     }
     function stage(value) {
+      if (exits[state.stage] === value) {
+        if (!skipping && !skippedCombat) award();
+        skippedCombat = false;
+      }
       state.stage = value; state.elapsed = 0; keys.clear();
       state.watchTarget = null;
       if (!playingStages.includes(value)) { state.notice = ""; state.noticeTime = 0; }
@@ -37,6 +50,7 @@
       Object.assign(state, { lizards: [], people: [], machine: null, effect: null, mindGuard: 0, vial: null, thoughtVialCollected: false, guardians: [], zaps: [], zapCooldown: 0, happy: 0, happyDrain: 0, converted: false, computer: null, battleCheckpoint: false, portalOpen: false, secondVialCollected: false, vialDelivered: false, vents: [], volcanoTime: 0 });
     }
     function restart() {
+      skippedCombat = false;
       clearNewHazards();
       Object.assign(state, { level: 1, time: 0, elapsed: 0, paused: false, health: 5, tiny: false, hurt: 0, notice: "", noticeTime: 0, lasers: [], robots: [], shadows: [], beacons: [], obstacles: [] });
       Object.assign(state.player, { x: 170, y: 424, w: 28, h: 46, dir: 1, moving: false });
@@ -184,6 +198,7 @@
         case "colosseum": return state.soldiers;
         case "lastStand": return [...state.punchers, state.machine];
         case "waistlanders": return state.cockroaches;
+        case "swarm": case "timithus": return state.foes;
         default: return null;
       }
     }
@@ -212,7 +227,7 @@
       const p = state.player;
       if (lockedTarget && (!lockedTarget.alive || !enemies.includes(lockedTarget) || Math.hypot(lockedTarget.x - p.x, lockedTarget.y - p.y) >= 650)) return false;
       const target = lockedTarget || enemies.filter(g => g.alive && Math.hypot(g.x - p.x, g.y - p.y) < 650).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-      if (!target) { say(state.stage === "waistlanders" ? "Move closer to a cockroach, then fire your watch." : state.stage === "lastStand" ? "Move closer to an attacker or the control machine, then fire your watch." : state.stage === "colosseum" ? "Move closer to a Roman soldier, then fire your watch with J or Space." : state.stage === "volcano" ? "Move closer to a robot, then fire your watch with J or Space." : "Move closer to a Guardian, then fire your watch with J or Space."); return false; }
+      if (!target) { say(state.level === 16 ? "Move closer to fire." : state.stage === "waistlanders" ? "Move closer to a cockroach, then fire your watch." : state.stage === "lastStand" ? "Move closer to an attacker or the control machine, then fire your watch." : state.stage === "colosseum" ? "Move closer to a Roman soldier, then fire your watch with J or Space." : state.stage === "volcano" ? "Move closer to a robot, then fire your watch with J or Space." : "Move closer to a Guardian, then fire your watch with J or Space."); return false; }
       const x = target.x - p.x, y = target.y - target.h / 2 - (p.y - p.h / 2), length = Math.hypot(x, y) || 1;
       state.zaps.push({ x: p.x, y: p.y - p.h / 2, vx: x / length * 470, vy: y / length * 470, life: 1.7 });
       state.zapCooldown = .28;
@@ -556,7 +571,107 @@
       }
       state.thrownJunk=state.thrownJunk.filter(item=>item.life>0);
       for(const heart of state.scrapHearts)if(!heart.collected&&Math.hypot(p.x-heart.x,p.y-heart.y)<40){heart.collected=true;state.health=Math.min(5,state.health+2);say('A rescue pack! Two hearts restored.');}
-      if(Math.hypot(p.x-state.finishX,p.y-535)<55){state.thrownJunk=[];state.zaps=[];stage('won');}
+      if(Math.hypot(p.x-state.finishX,p.y-535)<55) startFinalLevel(14);
+    }
+
+    function startFinalLevel(level) {
+      clearNewHazards();
+      const width = level === 14 ? 3000 : level === 15 ? 3400 : 2400;
+      Object.assign(state, { level, width, finishX: width - 110, tiny: false, health: 5,
+        hurt: 0, paused: false, noticeTime: 0, lasers: [], obstacles: [], foes: [],
+        watchRepaired: true, pools: [], mist: [], escapeTime: 24, infected: false, failure: "" });
+      Object.assign(state.player, { x: 150, y: 535, w: 28, h: 46, dir: 1, moving: false });
+      if (level === 14) {
+        state.people = Array.from({length: 6}, (_, i) => ({
+          x: 80 + i * 32, y: i % 2 ? 620 : 445, w: 24, h: 42, empty: false, speech: 0
+        }));
+        state.mist = [{ x: -140, y: 535, r: 102 }];
+        for (let i = 0; i < 10; i++) {
+          state.mist.push({ x: 440 + i * 245, y: [505, 645, 420][i % 3], r: 73, delay: i * .95 });
+        }
+        stage("empty");
+      } else if (level === 15) {
+        state.foes = Array.from({length: 15}, (_, i) => ({x: 410 + i * 192, y: 535, phase: i * 2.3}));
+        stage("shuttle");
+      } else {
+        for (let i = 0; i < 9; i++) {
+          state.pools.push({x: 330 + 178 * i, y: i === 8 ? 670 : [435, 615, 380, 540, 674][i % 5], r: 48});
+        }
+        state.pools.push({x: 1910, y: 400, r: 58}, {x: 2140, y: 658, r: 57}, {x: 2260, y: 410, r: 48});
+        stage("abyss");
+      }
+    }
+    function pursue(actor, target, speed, dt) {
+      const dx = target.x - actor.x, dy = target.y - actor.y;
+      const step = Math.min(1, speed * dt / (Math.hypot(dx, dy) || 1));
+      actor.x += dx * step;
+      actor.y += dy * step;
+    }
+    function updateFinalLevels(dt) {
+      const p = state.player;
+      const distance = a => Math.hypot(a.x - p.x, a.y - p.y);
+      const atExit = Math.hypot(state.finishX - p.x, 535 - p.y) < 58;
+      if (state.stage === "empty") {
+        pursue(state.mist[0], p, 136, dt);
+        const caught = a => state.mist.some(m => !(m.delay > state.elapsed) && Math.hypot(m.x-a.x, m.y-a.y) < m.r);
+        state.people.forEach((person, i) => {
+          person.speech = Math.max(0, person.speech - dt);
+          if (!person.empty && caught(person)) {
+            person.empty = true;
+            person.speech = 1.6;
+          }
+          const follow = { x: p.x - 45 - i * 17, y: p.y + (i % 2 ? 1 : -1) * (30 + i * 5) };
+          pursue(person, person.empty ? p : follow, person.empty ? 115 : 212, dt);
+          if (person.empty && distance(person) < 26) damage();
+        });
+        if (state.stage === "lost") return;
+        if (caught(p) && !cheatEnabled("invincibility")) {
+          state.infected = true;
+          state.failure = "Urgh... The mist turned you into an Empty Person.";
+          state.health = 0;
+          stage("lost");
+        } else if (atExit) startFinalLevel(15);
+        return;
+      }
+      if (state.stage === "shuttle") {
+        state.escapeTime = Math.max(0, state.escapeTime - dt);
+        if (!state.escapeTime) {
+          state.failure = "The shuttle ran out of time!";
+          stage("lost");
+          return;
+        }
+        for (const alien of state.foes) {
+          alien.y = 535 + 158 * Math.sin(state.elapsed * 1.8 + alien.phase);
+          if (distance(alien) < 38) damage();
+        }
+        if (state.stage !== "lost" && atExit) stage("warning");
+        return;
+      }
+      for (const pool of state.pools) {
+        const d = distance(pool);
+        if (d < pool.r + 64) pursue(p, pool, 50 + 105 * (1 - d / (pool.r + 64)), dt);
+        if (d < pool.r * .75) damage();
+        if (state.stage === "lost") return;
+      }
+      if (state.stage === "abyss" && p.x >= 1650) stage("vengeance");
+      if (state.stage === "grab" && distance({x: 2140, y: 535}) < 54) stage("ending");
+      if (!["swarm", "timithus"].includes(state.stage)) return;
+      fireWatchFromInput(dt);
+      updateWatchBolts(dt, state.foes);
+      for (const foe of state.foes) {
+        if (!foe.alive) continue;
+        foe.hit = Math.max(0, foe.hit - dt);
+        pursue(foe, p, state.stage === "swarm" ? 69 : 120, dt);
+        if (distance(foe) < 34) damage();
+        if (state.stage === "lost") return;
+      }
+      if (state.foes.every(enemy => !enemy.alive)) {
+        state.zaps = [];
+        if (state.stage === "swarm") {
+          state.foes = [{x: 2220, y: 530, hp: 14, w: 48, h: 78, alive: true, hit: 0}];
+          stage("brother");
+        } else stage("grab");
+      }
     }
     function updateLastStand(dt) {
       const p = state.player, machine = state.machine;
@@ -691,6 +806,15 @@
     }
     function advance() {
       if (state.paused) return;
+      if (state.stage === "warning") return startFinalLevel(16);
+      if (state.stage === "vengeance") return stage("challenge");
+      if (state.stage === "challenge") {
+        state.foes = Array.from({length: 12}, (_, i) => ({
+          x: 1950 + Math.floor(i / 4) * 150, y: 380 + (i % 4) * 100, w: 30, h: 46, hp: 1, hit: 0, alive: true
+        }));
+        return stage("swarm");
+      }
+      if (state.stage === "brother") return stage("timithus");
       if (state.stage === "watch") stage("bag");
       else if (state.stage === "bag") { choosePortal(); stage("portal"); }
       else if (state.stage === "homeDialogue") stage("homeReply");
@@ -709,6 +833,8 @@
     function declineQuest() { if (state.stage === "sapphire") { state.notice = "Take your time. Your dimension needs you when you are ready."; state.noticeTime = 99; } }
     function retryCity() { buildCity(); stage("city"); }
     function retryLevel() {
+      skippedCombat = false;
+      if (state.level >= 14) return startFinalLevel(state.level);
       if (state.level === 13) { buildWaistlanders(); stage("waistlanders"); }
       else if (state.level === 12) { buildLastStand(); stage("lastStand"); }
       else if (state.level === 11) { buildShadowDimension(); stage("shadow"); }
@@ -724,7 +850,14 @@
       else retryCity();
     }
     function skipLevel() {
+      if (state.level === 16) return;
       if (!playingStages.includes(state.stage) && state.stage !== "lost") return;
+      // Skipping combat can leave a playable portal exit on these levels.
+      skippedCombat = state.level === 5 || state.level === 7;
+      skipping = true;
+      try { skipCurrentLevel(); } finally { skipping = false; }
+    }
+    function skipCurrentLevel() {
       state.paused = false; state.converted = false; state.happy = 0; state.happyDrain = 0; state.health = 5; state.lasers = []; state.zaps = [];
       if (state.level === 1) { buildWardrobeDimension(); stage("wardrobeHome"); }
       else if (state.level === 2) { buildField(); stage("fieldGate"); }
@@ -736,7 +869,8 @@
       else if (state.level === 9) { if (state.stage === "repairedHome") stage("rainforestMission"); else returnToSapphire(); }
       else if (state.level === 10) reachRainforestExit();
       else if (state.level === 11) returnFromShadows();
-      else if (state.level === 13) { state.thrownJunk=[];state.zaps=[];state.player.x=state.finishX;stage("won"); }
+      else if (state.level === 13 || state.level === 14) startFinalLevel(state.level + 1);
+      else if (state.level === 15) stage("warning");
       else if (state.level === 12) { state.punchers.forEach(person => { person.alive = false; person.hp = 0; }); state.machine.alive = false; state.machine.hp = 0; state.machine.destroyed = true; state.player.x = state.finishX; state.player.y = 535; finishLastStand(); }
       else if (state.stage === "thoughtExit") { buildVolcano(); stage("volcanoGate"); }
       else {
@@ -758,6 +892,7 @@
       actor.y += dy; if (!validPosition(actor, city)) { noteBarrier(); actor.y -= dy; }
     }
     function toggleShrink() {
+      if (state.level >= 14) return;
       if (!playingStages.includes(state.stage) || state.paused ) return;
       if (state.stage === "lastStand" && state.effect) return;
       if (state.stage === "powerless") {
@@ -778,7 +913,7 @@
     function damage() {
       if (!playingStages.includes(state.stage) || state.hurt > 0 || cheatEnabled("invincibility")) return;
       state.health = Math.max(0, state.health - 1); state.hurt = 1.2;
-      say(state.level === 13 ? "Flying rubbish hit you! Dodge the throws or hide behind a scrap wall." : state.level === 12 ? "You were punched! Move out of the warning ring before the next punch." : state.level === 11 ? "A shadow caught you! Find the glowing lights to restore hearts, then reach the exit portal." : state.level === 10 ? "An eagle caught you! Keep moving, dodge its dive marker, or shrink before the next dive." : state.level === 9 ? "A Betterworlder caught you! Keep moving and find a way around the invisible barriers." : state.level === 7 ? "A Roman spear caught you! Dodge the red warning rings and fight back with your watch." : state.level === 8 ? "An octopus caught you! Swim around its tentacles and keep going towards the exit." : state.level === 6 ? "Ouch! Stay out of erupting lava and dodge the volcanic robots." : state.level === 3 ? "A Practiri tried to eat you! Get away from its jaws and head home." : (state.level === 2 ? "A robot caught you! Keep moving towards the antidote." : (state.tiny ? "Even tiny travellers can get hurt. Dodge the lasers and robot feet!" : "You've been hit! Try shrinking with C to escape their attention.")));
+      say(state.level >= 14 ? "Keep moving!" : state.level === 13 ? "Flying rubbish hit you! Dodge the throws or hide behind a scrap wall." : state.level === 12 ? "You were punched! Move out of the warning ring before the next punch." : state.level === 11 ? "A shadow caught you! Find the glowing lights to restore hearts, then reach the exit portal." : state.level === 10 ? "An eagle caught you! Keep moving, dodge its dive marker, or shrink before the next dive." : state.level === 9 ? "A Betterworlder caught you! Keep moving and find a way around the invisible barriers." : state.level === 7 ? "A Roman spear caught you! Dodge the red warning rings and fight back with your watch." : state.level === 8 ? "An octopus caught you! Swim around its tentacles and keep going towards the exit." : state.level === 6 ? "Ouch! Stay out of erupting lava and dodge the volcanic robots." : state.level === 3 ? "A Practiri tried to eat you! Get away from its jaws and head home." : (state.level === 2 ? "A robot caught you! Keep moving towards the antidote." : (state.tiny ? "Even tiny travellers can get hurt. Dodge the lasers and robot feet!" : "You've been hit! Try shrinking with C to escape their attention.")));
       if (state.health === 0) stage("lost");
     }
     function applyMindEffect() {
@@ -826,6 +961,7 @@
       dt = Math.min(dt, .05);
       state.time += dt; state.elapsed += dt; state.noticeTime = Math.max(0, state.noticeTime - dt);
       if (state.stage === "title") { if (state.elapsed >= 6) stage("city"); return; }
+      if (state.stage === "ending") { if (state.elapsed >= 28) stage("won"); return; }
       if (state.stage === "wardrobeHome") { if (state.elapsed >= 3) stage("wardrobeBreach"); return; }
       if (state.stage === "wardrobeBreach") { if (state.elapsed >= 3) stage("wardrobe"); return; }
       if (state.stage === "wardrobeCured") { if (state.elapsed >= 2.8) { buildField(); stage("fieldGate"); } return; }
@@ -882,6 +1018,7 @@
         return;
       }
       state.hurt = Math.max(0, state.hurt - dt);
+      if (state.level >= 14) { updateFinalLevels(dt); return; }
       if (state.stage === "waistlanders") { updateWaistlanders(dt); return; }
       if (state.stage === "lastStand") { updateLastStand(dt); return; }
       if (state.stage === "shadow") { updateShadowDimension(dt); return; }

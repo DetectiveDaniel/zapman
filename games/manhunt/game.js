@@ -352,6 +352,7 @@ function burst(x, y, color, amount) {
 }
 
 function endGame(victory) {
+  if (victory && running) globalThis.ZapmanWallet?.award();
   running = false;
   gameOver.hidden = false;
   gameOverText.textContent = victory

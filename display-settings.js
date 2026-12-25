@@ -13,15 +13,15 @@
     ["Cream", "#f0d2b4"], ["Pale yellow", "#edf68b"], ["Apple", "#90f45d"], ["Leaf", "#39b754"],
     ["Teal", "#177d89"], ["Midnight blue", "#294888"], ["Ultraviolet", "#a400f0"],
   ];
-  const cheats = ["targeting", "invincibility", "oneHitKills"];
+  const namedFlags = ["targeting", "invincibility", "oneHitKills", "speedyKart", "extraHearts", "moonJump", "endlessHeroes", "slowTraffic"];
   const defaults = { scheme: 0, hugeFont: false, lexieFont: false, colorBlind: false, declutter: false, plainBackground: false, animatedCountdown: true, targeting: false, invincibility: false, oneHitKills: false };
-  const toggles = Object.keys(defaults).filter(key => key !== "scheme" && !cheats.includes(key));
+  const toggles = Object.keys(defaults).filter(key => key !== "scheme" && !namedFlags.includes(key));
   function normalize(value) {
     const result = { ...defaults };
     if (!value || typeof value !== "object") return result;
     if (Number.isInteger(value.scheme) && value.scheme >= 0 && value.scheme < palettes.length) result.scheme = value.scheme;
     toggles.forEach(key => { if (typeof value[key] === "boolean") result[key] = value[key]; });
-    cheats.forEach(key => { result[key] = value[key] === true; });
+    namedFlags.forEach(key => { result[key] = value[key] === true; });
     return result;
   }
   function decode(value) {
@@ -32,8 +32,60 @@
   let saved;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Defaults work without storage. */ }
   const params = new URL(location.href).searchParams;
+  const prices = { slowTraffic: 2, moonJump: 3, extraHearts: 4, speedyKart: 6, endlessHeroes: 10 };
+  const walletKey = "zapman-wallet-v1";
+  const localFile = new URL(location.href).protocol === "file:";
+  let wallet = { coins: 0, owned: [], revision: 0 };
+  function readWallet(raw) {
+    try {
+      const data = JSON.parse(raw);
+      if (Number.isSafeInteger(data?.coins) && data.coins >= 0 && Number.isSafeInteger(data.revision) &&
+          data.revision >= wallet.revision && Array.isArray(data.owned)) {
+        wallet = { coins: data.coins, owned: Object.keys(prices).filter(id => data.owned.includes(id)), revision: data.revision };
+      }
+    } catch { /* Ignore malformed saves. */ }
+  }
+  function refreshWallet() {
+    try { readWallet(localStorage.getItem(walletKey)); } catch { /* Use session balance. */ }
+  }
+  refreshWallet();
+  if (localFile) readWallet(params.get("wallet"));
+  function saveWallet() {
+    wallet.revision++;
+    try { localStorage.setItem(walletKey, JSON.stringify(wallet)); } catch { /* Keep the session balance. */ }
+    updateUrl();
+    window.dispatchEvent(new CustomEvent("zapman-wallet"));
+  }
+  window.ZapmanWallet = {
+    prices,
+    get coins() { return wallet.coins; },
+    owns: key => wallet.owned.includes(key),
+    buy(key) {
+      refreshWallet();
+      if (!Object.hasOwn(prices, key) || wallet.owned.includes(key) || wallet.coins < prices[key]) return false;
+      wallet.coins -= prices[key];
+      wallet.owned.push(key);
+      saveWallet();
+      return true;
+    },
+    award() {
+      refreshWallet();
+      const amount = Math.random() < .5 ? 1 : 2;
+      wallet.coins += amount;
+      saveWallet();
+      const toast = document.createElement("output");
+      toast.style.cssText = "position:fixed;top:12%;left:50%;transform:translateX(-50%);padding:10px 18px;border:2px solid #ffce51;border-radius:24px;background:#11223b;color:#ffdf76;font:bold 18px sans-serif;z-index:2147483647;pointer-events:none;white-space:nowrap";
+      toast.textContent = `+${amount} coin${amount === 1 ? "" : "s"} · ${wallet.coins} total`;
+      (document.fullscreenElement || document.body).append(toast);
+      setTimeout(() => toast.remove(), 2400);
+    }
+  };
   let settings = decode(params.get("display")) || normalize(saved);
-  cheats.forEach(key => { settings[key] = params.has(key) ? params.get(key) === "1" : saved?.[key] === true; });
+  namedFlags.forEach(key => { settings[key] = params.has(key) ? params.get(key) === "1" : saved?.[key] === true; });
+  function checkOwnership() {
+    for (const key of Object.keys(prices)) if (!wallet.owned.includes(key)) settings[key] = false;
+  }
+  checkOwnership();
   try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* File URLs still carry the settings. */ }
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet"; stylesheet.href = new URL("display-settings.css", scriptUrl).href; document.head.append(stylesheet);
@@ -70,8 +122,9 @@
   }
   function encode() { return `${settings.scheme}.${toggles.map(key => Number(settings[key])).join("")}`; }
   function putSettings(url) {
+    if (localFile) url.searchParams.set("wallet", JSON.stringify(wallet));
     url.searchParams.set("display", encode());
-    cheats.forEach(key => url.searchParams.set(key, settings[key] ? "1" : "0"));
+    namedFlags.forEach(key => url.searchParams.set(key, settings[key] ? "1" : "0"));
     return url;
   }
   function updateUrl() {
@@ -86,6 +139,7 @@
     palettes, get: () => ({ ...settings }),
     set(key, value) {
       settings = normalize({ ...settings, [key]: value });
+      checkOwnership();
       try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* URL propagation still preserves settings across games. */ }
       updateUrl();
       notify();
@@ -93,8 +147,14 @@
     withSettings,
   };
   window.addEventListener("storage", event => {
+    if (event.key === walletKey) {
+      refreshWallet();
+      window.dispatchEvent(new CustomEvent("zapman-wallet"));
+      return;
+    }
     if (event.key !== storageKey) return;
     try { settings = normalize(JSON.parse(event.newValue)); } catch { settings = { ...defaults }; }
+    checkOwnership();
     updateUrl();
     notify();
   });

@@ -328,7 +328,7 @@
     const launch = () => { closeActivity(); keys.clear(); sports.open(kind, options); };
     if (window.ZapmanEducation?.enabled) window.ZapmanEducation.start(launch); else launch();
   }
-  if (window.BrownySports) sports = window.BrownySports.create({ onFinish: result => { if (result.won) town.bag.medals = Math.min(999, town.bag.medals + 1); save(); say(result.result + (result.won ? " Bob earned a sports medal!" : " Good try! You can play again.")); }, onExit: () => { keys.clear(); syncRoom(); canvas.focus(); say("Back in Spocco Square. Walk to Coach Mia to choose another sport."); } });
+  if (window.BrownySports) sports = window.BrownySports.create({ onFinish: result => { if (result.won) { town.bag.medals = Math.min(999, town.bag.medals + 1); globalThis.ZapmanWallet?.award(); } save(); say(result.result + (result.won ? " Bob earned a sports medal!" : " Good try! You can play again.")); }, onExit: () => { keys.clear(); syncRoom(); canvas.focus(); say("Back in Spocco Square. Walk to Coach Mia to choose another sport."); } });
   if (window.BrownyCityExpansionUI) expansionUI = window.BrownyCityExpansionUI.create({ getTown: () => town, show, save, close: closeActivity, el, audio, playSport });
   window.ZapmanEducation?.register({ lost: () => town.dead, restore: () => { M.goHome(town); closeActivity(); syncRoom(); refresh(); say("Questions complete! Bob is safely back home."); }, release: () => { keys.clear(); pointers.clear(); } });
   function openMenu(){keys.clear();pointers.clear();save();$('#menuPlay').textContent='Continue as Bob';$('#menuMap').disabled=Boolean(town.room);if(!mainMenu.open)mainMenu.showModal();$('#menuPlay').focus();}

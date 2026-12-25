@@ -404,6 +404,7 @@ function unlock() {
     cat.rescued = true;
   });
   playRescueSound(level === 3);
+  globalThis.ZapmanWallet?.award();
   sparkle(world.rescueX + 88, 230, "#ffd957", 60);
   if (level < 3) {
     setupLevel(level + 1);

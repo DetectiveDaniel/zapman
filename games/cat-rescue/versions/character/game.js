@@ -344,6 +344,7 @@ function tryRescue() {
   const atCage = player.hasKey && player.x > cage.x - 70 && player.y > cage.y - 70 && player.y < cage.y + cage.h + 70;
   if (atCage && !gameOver) {
     win = true;
+    globalThis.ZapmanWallet?.award();
     burst(cage.x + cage.w / 2, cage.y + cage.h / 2, "#2b8c67", 54);
   } else if (player.hasKey) {
     rescueMessageTimer = 110;

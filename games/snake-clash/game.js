@@ -173,6 +173,7 @@ function addSegment(snake) {
 }
 
 function transformPlayer() {
+  globalThis.ZapmanWallet?.award();
   player.dragon = true;
   dragonLevel = 1;
   nextLevelTimer = 0;
@@ -387,6 +388,7 @@ function queueNextDragonLevel() {
   nextLevelTimer = 2.4;
   player.invulnerable = Math.max(player.invulnerable, 3.2);
   score += dragonLevel * 750;
+  globalThis.ZapmanWallet?.award();
   floaters.push({
     x: player.points[0].x,
     y: player.points[0].y - 65,

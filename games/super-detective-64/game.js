@@ -441,6 +441,7 @@ function shoot(x, y, angle, speed, owner, color, damage = 1, r = 8, kind = "bolt
 function checkExit() {
   if (agents.length > 0) return;
   if (player.x > 2190 && player.y > 1500) {
+    globalThis.ZapmanWallet?.award();
     if (level >= 5) {
       running = false;
       overlay.style.display = "block";

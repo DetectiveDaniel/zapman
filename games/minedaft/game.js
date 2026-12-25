@@ -216,6 +216,7 @@ function activateBlock(block) {
 
 function crossFinish() {
   crossings += 1;
+  globalThis.ZapmanWallet?.award();
   if (crossings >= maxLevels) {
     winGame();
     return;

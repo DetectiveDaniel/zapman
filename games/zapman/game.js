@@ -4,13 +4,14 @@
   ctx.imageSmoothingEnabled = false;
   let storage;
   try { storage = localStorage; } catch { /* The adventure also works without saved settings. */ }
-  const game = ZapmanAdventure.create({ storage, cheatEnabled: key => window.ZapmanDisplay?.get()[key] === true }), s = game.state;
+  const game = ZapmanAdventure.create({ storage, award: () => window.ZapmanWallet?.award(), cheatEnabled: key => window.ZapmanDisplay?.get()[key] === true }), s = game.state;
   const W = canvas.width, H = canvas.height;
   const ui = Object.fromEntries(["chapter", "mission", "speaker", "story", "actions", "cityHud", "hearts", "sizeState", "distance", "pause", "paused", "resume", "replay", "touchAction", "shrink", "zap", "skipLevel"].map(id => [id, document.querySelector(`#${id}`)]));
   const ink = "#15243b", cream = "#f7f0d5", gold = "#f8d458";
-  const playingStages = ["city", "wardrobe", "field", "mind", "contestants", "arena", "thoughtExit", "volcano", "colosseum", "romanExit", "sea", "powerless", "repairedHome", "rainforest", "shadow", "lastStand", "waistlanders"];
+  const playingStages = ["city", "wardrobe", "field", "mind", "contestants", "arena", "thoughtExit", "volcano", "colosseum", "romanExit", "sea", "powerless", "repairedHome", "rainforest", "shadow", "lastStand", "waistlanders", "empty", "shuttle", "abyss", "swarm", "timithus", "grab"];
   const dimensionCodes = ["", "0012", "0001", "3604", "0984", "3564", "6493"];
-  const dimension = () => s.level === 2 ? "Dimension 0001 · Earth" : s.level === 7 ? "The Hysterics" : s.level === 8 ? "The Sea of Memories" : s.level === 9 ? "Powerless" : s.level === 10 ? "Cries of the Parasings" : s.level === 11 ? "The Shadow Dimension" : s.level === 13 ? "The Waistlanders" : s.level === 12 ? "The Last Stand" : `Dimension ${dimensionCodes[s.level]}`;
+  const finalNames = {14:"The Empty People",15:"The Last Dying Seconds",16:"The Starving Darkness"};
+  const dimension = () => finalNames[s.level] || ( s.level === 2 ? "Dimension 0001 · Earth" : s.level === 7 ? "The Hysterics" : s.level === 8 ? "The Sea of Memories" : s.level === 9 ? "Powerless" : s.level === 10 ? "Cries of the Parasings" : s.level === 11 ? "The Shadow Dimension" : s.level === 13 ? "The Waistlanders" : s.level === 12 ? "The Last Stand" : `Dimension ${dimensionCodes[s.level]}`);
   let camera = { x: 0, y: 0 }, lastTime = null, uiKey = "";
   const rect = (x, y, w, h, color) => { ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
   function label(text, x, y, size = 14, color = cream, align = "left") {
@@ -34,7 +35,10 @@
     rect(9, -23, 5, 13, "#10151c"); rect(9, -22, 4, 9, empty ? "#985bd1" : "#faf3de"); rect(10, -14, 5, 5, "#ffe2ab");
     rect(-8, -10, 7, 10 + step, "#232b32"); rect(2, -10, 7, 10 - step, "#232b32");
     rect(-10, -1 + step, 9, 4, "#10151c"); rect(2, -1 - step, 10, 4, "#10151c");
-    rect(13, -12, 9, 3, "#10151c"); rect(11, -9, 16, 13, "#10151c"); rect(13, -7, 12, 9, "#3a484b"); rect(17, -9, 3, 3, "#cbbd8c");
+    if (s.stage !== "ending") {
+      rect(13, -12, 9, 3, "#10151c"); rect(11, -9, 16, 13, "#10151c");
+      rect(13, -7, 12, 9, "#3a484b"); rect(17, -9, 3, 3, "#cbbd8c");
+    }
     if (s.stage === "city" || s.stage === "title") rect(-15, -18, 4, 4, gold);
     ctx.restore();
   }
@@ -1051,9 +1055,224 @@
       label(s.playerPeopleRobot || s.converted ? "GAME OVER" : "OUT OF ZAP", 500, 287, 48, "#ffac94", "center"); label(s.playerPeopleRobot ? "You became a people-robot!" : s.converted ? "You became an MBS Guardian." : "Your story isn't over yet.", 500, 336, 20, cream, "center"); label(s.battleCheckpoint ? "Retry the arena below, or press R." : `Retry Level ${s.level} below, or press R.`, 500, 376, 16, "#a9d5d4", "center");
     }
   }
+  function disc(x,y,r,color) {
+    ctx.fillStyle=color;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  }
+  function night() {
+    rect(0,0,W,H,"#090d26");
+    for(let i=0;i<180;i++) rect(i*173%W,i*i*73%H,2,2,i%3? "#7583ad":cream);
+  }
+  function earth(x,y,r) {
+    disc(x,y,r*1.06,"#498fd8"); disc(x,y,r,"#2459a6");
+    ctx.save(); ctx.clip();
+    for(let i=0;i<12;i++) disc(x+r*Math.sin(i*2.7),y+r*Math.cos(i*4.2),r*.26,"#55aa89");
+    for(let i=-3;i<=3;i++) rect(x+r*Math.sin(i)-r*.5,y+i*r*.26,r*.82,r*.05,"#edfaffbc");
+    disc(x+r*.43,y+r*.31,r*.91,"#0a174966");
+    ctx.restore();
+  }
+  function whirl(x,y,r) {
+    disc(x,y,r+4,"#9d76e4"); disc(x,y,r,"#050312");
+    for(let i=0;i<35;i++){
+      const a=i*2.4+s.time*2, d=(1-(s.time*.68+i/35)%1)*r*1.45;
+      rect(x+Math.cos(a)*d,y+Math.sin(a)*d,5,3,i%2?"#855afa":"#cc99ff");
+    }
+  }
+  function phantom(x,y,size,crown=false) {
+    ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+    for(let i=0;i<6;i++) rect(-11-i,-35+i*6,22+i*2,7,"#10091e");
+    rect(-10,-46,20,18,"#150d24");rect(-13,-42,26,10,"#150d24");
+    for(const side of [-1,1]){
+      rect(side*6-3,-39,6,4,crown?gold:"#ff4884");
+      rect(side*16-3,-26+Math.sin(s.time*5)*3,6,14,"#0b0616");
+    }
+    if(crown){
+      rect(-13,-49,26,5,gold);
+      for(let i=-1;i<=1;i++) rect(10*i-3,-56,6,8,gold);
+      rect(-3,-26,6,9,"#ff4884");
+    }
+    ctx.restore();
+  }
+  function drawFinal() {
+    if(s.stage==="ending") return homecoming(s.elapsed);
+    if(s.stage==="won") {
+      rect(0,0,W,H,"black"); label("Well done, my friend.",500,320,36,cream,"center"); return;
+    }
+    if(s.stage==="warning"){
+      garden(); house(510,340,1.5); hero(390,480,2); sapphire(620,480,2);
+      label("SAPPHIRE",620,350,20,ink,"center"); return;
+    }
+    const p=s.player, ship=s.level===15, fog=s.level===14;
+    camera.x=Math.round(Math.max(0,Math.min(s.width-W,p.x-340))); camera.y=125;
+    night();
+    if(ship) earth(740,205,156);
+    else disc(755,112,73,fog?"#ffe6c1":"#ea427b");
+    ctx.save();ctx.translate(-camera.x,-125);
+    for(let x=0;x<s.width;x+=100){
+      if(ship){
+        rect(x,125,100,21,"#526888"); rect(x,289,100,16,"#90bcd8");
+        if(x%300===0) rect(x,125,24,180,"#536181");
+      }else{
+        const h=45+Math.floor(92*(1+Math.sin(x)));
+        rect(x,305-h,95,h,"#302247");
+        for(let j=1;j<h/22;j++) rect(x+16,305-j*22,13,9,fog?"#edbd89":"#89407e");
+      }
+      for(let y=305;y<725;y+=60){
+        rect(x,y,99,59,ship?"#405772":fog?"#625477":"#3c275d");
+        if(ship) rect(x+5,y+6,6,4,"#88a9bb");
+      }
+      for(const y of [305,720]) rect(x,y,85,5,ship?gold:"#ae81dc");
+    }
+    if(fog){
+      for(const m of s.mist){
+        if(m.delay>s.elapsed){
+          if(m.delay-s.elapsed<1.3) disc(m.x,m.y,m.r,"#dcabff55");
+          continue;
+        }
+        disc(m.x,m.y,m.r,"#ba69ee99");
+        for(let i=0;i<9;i++){
+          const angle=i*2.4+s.time;
+          disc(m.x+Math.cos(angle)*m.r*.57,m.y+Math.sin(angle)*m.r*.57,m.r*.42,"#e2abff77");
+        }
+      }
+      for(const a of s.people){
+        hero(a.x,a.y,.9,Math.sign(p.x-a.x)||1,true,a.empty);
+        if(a.speech>0) label("Urgh...",a.x,a.y-54,16,cream,"center");
+      }
+    }else if(ship){
+      for(const a of s.foes){
+        shadow(a.x,a.y,46);
+        disc(a.x,a.y-32,19,"#8bef9f");rect(a.x-10,a.y-20,20,13,"#47bcab");
+        for(const side of [-1,1]){
+          rect(a.x+side*9-5,a.y-35,10,9,ink);
+          rect(a.x+side*11-4,a.y-10,8,9,"#8bef9f");
+        }
+      }
+    }else{
+      for(const pool of s.pools) whirl(pool.x,pool.y,pool.r);
+      phantom(2140,535,2.6,true);
+      label("NOVAPOCALYPSE",2140,365,18,gold,"center");
+      for(const a of s.foes) if(a.alive){
+        if(a.h===78){
+          ctx.save(); ctx.translate(a.x,a.y);
+          shadow(0,0,58);
+          rect(-18,-24,36,24,ink); rect(-23,-49,46,36,"#8c265c");
+          rect(-16,-75,32,30,"#ffd4a0"); rect(-20,-79,40,12,"#f9d38c");
+          rect(-20,-69,9,13,"#dc884a"); rect(-12,-62,25,5,ink);
+          rect(-7,-54,14,4,"#8a4e37");
+          for(const side of [-1,1]){
+            rect(side*23-7,-48,14,25,"#462656");
+            rect(side*23-8,-49,16,8,gold);
+            rect(side*8-2,-61,5,4,"#fc597f");
+          }
+          rect(-4,-43,8,14,"#68fff9");
+          ctx.restore();
+          rect(a.x-42,a.y-100,84,7,ink);rect(a.x-42,a.y-100,a.hp*6,7,"#ff5783");
+          label("TIMITHUS",a.x,a.y-109,15,cream,"center");
+        }else phantom(a.x,a.y,1);
+        if(a.hit>0) disc(a.x,a.y-32,17,"#fff4bca0");
+      }
+      for(const z of s.zaps) rect(z.x-8,z.y-3,16,6,"#70fff6");
+    }
+    if(ship||fog){
+      portal(s.finishX,565,"#94f5ff");
+      label(ship?"HOME":"EXIT",s.finishX,390,20,cream,"center");
+    }
+    if(!s.hurt||Math.sin(s.time*30)>0||s.stage==="lost") hero(p.x,p.y,1,p.dir,p.moving,s.infected);
+    ctx.restore();
+    const banner={vengeance:"NOVAPOCALYPSE   /   I demand vengeance!",challenge:"YOU   /   Bring it on, you BIG BUM!",brother:"SAPPHIRE   /   That's my brother, Timithus!",lost:s.failure||"Game over"}[s.stage];
+    if(banner){
+      rect(0,55,W,72,"#0b071fee");label(banner,500,100,23,cream,"center");
+    }else if(ship) label(Math.ceil(s.escapeTime)+"s",500,86,44,s.escapeTime<6?"#ff6262":cream,"center");
+  }
+
+  function garden(){
+    rect(0,0,W,H,"#ffc598");disc(730,138,86,"#fff4bd");
+    for(let i=0;i<14;i++) disc(i*84,320,95+34*Math.sin(i),"#508476");
+    rect(0,316,W,304,"#85b974");
+    for(let i=0;i<90;i++) rect(i*67%W,330+i*i%270,8,4,i%2?cream:"#568e63");
+  }
+  function sibling(x,y){
+    hero(x,y,2,-1,false,false,true);
+    rect(x-18,y-45,36,23,"#2380ae"); rect(x-22,y-92,44,9,"#2380ae");
+  }
+  function homecoming(t){
+    const progress=(start,length)=>Math.min(1,Math.max(0,(t-start)/length));
+    night();
+    if(t<7){
+      rect(0,310,W,310,"#352452");
+      const flight=progress(.7,2), closing=progress(3,4);
+      whirl(760,445,94+closing*257); whirl(140,480,52+closing*253);
+      ctx.save();ctx.globalAlpha=1-progress(3,3);
+      phantom(438+flight*322,400-202*Math.sin(flight*Math.PI)+flight*72,2,true);
+      ctx.restore();
+      if(t>3) portal(475,445,"#7af6ff",progress(3,1.5)*1.4);
+      const x=385+90*progress(5.7,1);
+      if(t<6.7){
+        hero(x,415,2*(1-progress(6,.7)),1,t>5.7);
+        if(t<.8) rect(400,364,38,14,"#ffe2ab");
+        if(t>2.8&&t<6) watch(x+28,370,.3);
+      }
+      label(t<3?"Back into the darkness!":"One last portal...",500,82,25,cream,"center");
+    }else if(t<14){
+      garden();house(535,350,1.6);
+      const x=347+218*progress(10,2);
+      hero(x,485,2,1,t>10&&t<12,false,true);sibling(655,485);
+      const wag=Math.sin(t*12)*6;
+      rect(400,473,56,27,"#9b5736");rect(451,462+wag,10,20,"#9b5736");
+      for(const foot of [405,442]) rect(foot,490,10,20,"#77412a");
+      rect(383,450,35,34,"#e69c50");rect(410,451,12,26,"#703823");
+      rect(377,469,12,10,ink);rect(391,457,6,6,ink);
+      if(t<10) rect(364,443+wag,41,10,"#ffe2ab");
+      label(t<10?"Who's a good dog?":t<12?"Hey, little brother!":"Welcome home! Fancy a game?",500,80,26,ink,"center");
+    }else{
+      const z=progress(18,8), scale=Math.exp(-7*z*z);
+      const radius=174+1800*(1-z)**3;
+      earth(500,310,radius);
+      ctx.save();ctx.translate(500,310);ctx.scale(scale,scale);ctx.translate(-500,-310);
+      ctx.globalAlpha=1-progress(20,3);
+      garden();
+      rect(60,340,880,225,"#bb6952");rect(68,351,864,4,cream);rect(68,551,864,4,cream);
+      disc(500,453,65,cream);disc(500,453,61,"#bb6952");rect(498,351,4,202,cream);
+      rect(855,185,10,238,ink);rect(820,164,80,86,cream);rect(767,243,89,8,"#e44b29");
+      for(let i=0;i<6;i++) rect(776+i*11,251,4,35,cream);
+      // Bounce pass, jump shot, then a rebound back to the first player.
+      const pass=(t-14)%6, jump=Math.max(0,1-Math.abs(pass-2.25)*2);
+      hero(315,450,2,1,false,false,true); sibling(650,450-jump*26);
+      if(jump>0) rect(659,392-69*jump,10,55*jump,"#ffe2ab");
+      let bx,by;
+      if(pass<2){
+        bx=340+pass*143; by=412+38*Math.sin(pass*Math.PI/2);
+      }else if(pass<4){
+        bx=626+(pass-2)*92; by=412-85*(pass-2)-160*Math.sin((pass-2)*Math.PI/2);
+      }else if(pass<4.5){
+        bx=810; by=242+832*(pass-4)**2;
+      }else{
+        const u=(pass-4.5)/1.5;
+        bx=810-470*u; by=450-u*38-95*Math.abs(Math.sin(u*Math.PI*2))*(1-u);
+      }
+      disc(bx,by,18,ink);disc(bx,by,15,"#ff902e");rect(bx-15,by-1,30,3,ink);rect(bx-1,by-15,3,30,ink);
+      ctx.restore();
+      ctx.save();ctx.globalAlpha=progress(25.5,2.4);rect(0,0,W,H,"black");ctx.restore();
+    }
+  }
+  const score = document.querySelector("#homecoming");
+  let scoring = false;
+  function syncScore(){
+    const audible = s.stage==="ending" && s.elapsed>=3 && !document.hidden && window.ZapmanArcadeAudio?.enabled!==false;
+    if(audible) score.volume=.55*Math.min(1,Math.max(0,(28-s.elapsed)/2));
+    if(scoring===audible) return;
+    scoring=audible;
+    if(!audible) { score.pause(); return; }
+    score.currentTime=s.elapsed-3;
+    score.play().catch(()=>{});
+  }
+  document.addEventListener("visibilitychange",syncScore);
   function draw() {
+    syncScore();
     ctx.clearRect(0, 0, W, H);
-    if (s.stage === "title") title();
+    if (s.level >= 14) drawFinal();
+    else if (s.stage === "title") title();
     else if (s.stage === "waistlandersGate") nextEntrance("waistlanders");
     else if (s.stage === "waistlanders") waistlanders();
     else if (s.stage === "lastStandGate") nextEntrance("lastStand");
@@ -1156,7 +1375,18 @@
     lastStand: ["LEVEL 12", "The Last Stand", "BREAK THE CONTROL MACHINE →", "Arrows/WASD move. C shrinks and grows. J/Space, click, or WATCH ZAP fires your repaired watch. Attackers show a PUNCH! ring before striking. The machine marks an aimed ray; a hit takes over your movement and watch for five seconds, then control returns. Use cover, defeat the attackers and break the machine, then reach the far portal to enter Level 13, The Waistlanders.", []],
     waistlandersGate: ["LEVEL 13", "The Waistlanders", "THE SCRAP DIMENSION", "Beyond the broken control machine lies a land of discarded things. Giant cockroaches lift old televisions, books, toys, food and water bottles. Watch what they are about to throw!", []],
     waistlanders: ["LEVEL 13", "The Waistlanders", "DODGE THE FLYING RUBBISH →", "Arrows/WASD move. Cockroaches show THROW! and aim before launching TVs, books, toy cars, food and water bottles. Dodge their shots or use scrap walls for cover. C shrinks and grows; tiny travellers attract fewer new throws, but flying objects still hurt. J/Space, click or WATCH ZAP fights back. Rescue packs restore two hearts. Reach the far portal to escape.", []],
-    won: ["QUEST COMPLETE", "The Waistlanders", "SAPPHIRE", "You escaped The Waistlanders! The cockroaches and their flying rubbish are behind you. You made it safely through the portal.", [["restart", "Play the story again"]]],
+    empty: ["LEVEL 14", finalNames[14], "OUTRUN THE MIST", "Lead your friends right to the portal. Purple mist turns anyone it catches into an Empty Person. Watch for new patches!", []],
+    shuttle: ["LEVEL 15", finalNames[15], "ESCAPE THE SHUTTLE", "Get to the airlock on the right before time runs out. Dodge the aliens! Your watch cannot hurt them.", []],
+    warning: ["HOME", "One last mission", "SAPPHIRE", "Remember the terrible darkness I warned you about? It is swallowing entire worlds. Your final mission is to stop NOVAPOCALYPSE.", [["advance","Enter the darkness"]]],
+    abyss: ["LEVEL 16", finalNames[16], "RESIST THE PULL", "Keep moving right. Steer against the currents around the black pools or they will pull you under.", []],
+    vengeance: ["THE FINAL MISSION", finalNames[16], "NOVAPOCALYPSE", "I demand vengeance!", [["advance","Answer him"]]],
+    challenge: ["THE FINAL MISSION", finalNames[16], "YOU", "Bring it on, you BIG BUM!", [["advance","Face the shadows"]]],
+    swarm: ["LEVEL 16", finalNames[16], "THE SHADOW DIMENSION", "He summoned twelve shadows! Hold J or Space or use Watch Zap. Stay within range and keep away from the pools.", []],
+    brother: ["THE FINAL MISSION", "Timithus", "SAPPHIRE", "That is my brother, Timithus! Break the hold the darkness has over him with your watch.", [["advance","Fight Timithus"]]],
+    timithus: ["LEVEL 16", finalNames[16], "TIMITHUS", "Dodge his charge and keep firing your watch.", []],
+    grab: ["LEVEL 16", finalNames[16], "GRAB NOVAPOCALYPSE", "Run up to NOVAPOCALYPSE to throw him into the black liquid!", []],
+    ending: ["HOMECOMING", "The last portal", "YOU", "Time to go home.", []],
+    won: ["QUEST COMPLETE", "The End", "ZAPMAN", "Well done, my friend.", [["restart","Play the story again"]]],
     lost: ["TRY AGAIN", "The city between dimensions", "KEEP YOUR SPARK", "You ran out of hearts. Retry from the safe arrival garden with five new hearts.", [["retry", "Retry city →"], ["restart", "Restart story"]]]
   };
   function syncUI() {
@@ -1166,7 +1396,7 @@
       const stageChanged = uiKey.split("|")[0] !== s.stage;
       uiKey = key;
       const [chapter, mission, speaker, text, actions] = s.stage === "lost" && s.level > 1
-        ? [`TRY AGAIN · LEVEL ${String(s.level).padStart(2, "0")}`, ["", "", "The Rip in the Wardrobe", "Rise of the Practiri", "The Thought Dimension", "Dimension 3564: The Contestants", "Out of the Flames · Dimension 6493", "The Hysterics", "The Sea of Memories", "Powerless", "Cries of the Parasings", "The Shadow Dimension", "The Last Stand", "The Waistlanders"][s.level], s.playerPeopleRobot ? "GAME OVER · YOU BECAME A PEOPLE-ROBOT" : s.converted ? "GAME OVER · YOU BECAME A GUARDIAN" : "KEEP YOUR SPARK", s.playerPeopleRobot ? "A scorpion caught you and turned you into a people-robot! Retry Level 2 to return as yourself and find the antidote." : s.converted ? "A conversion beam or Guardian touched you. You became an MBS Guardian! Retry the arena to fight again." : `Retry Level ${s.level} with five hearts; you won't need to replay the earlier levels.`, [["retry", s.battleCheckpoint ? "Retry arena →" : `Retry Level ${s.level} →`], ["restart", "Restart story"]]]
+        ? [`TRY AGAIN · LEVEL ${String(s.level).padStart(2, "0")}`, ["", "", "The Rip in the Wardrobe", "Rise of the Practiri", "The Thought Dimension", "Dimension 3564: The Contestants", "Out of the Flames · Dimension 6493", "The Hysterics", "The Sea of Memories", "Powerless", "Cries of the Parasings", "The Shadow Dimension", "The Last Stand", "The Waistlanders", finalNames[14], finalNames[15], finalNames[16]][s.level], s.playerPeopleRobot ? "GAME OVER · YOU BECAME A PEOPLE-ROBOT" : s.converted ? "GAME OVER · YOU BECAME A GUARDIAN" : "KEEP YOUR SPARK", s.playerPeopleRobot ? "A scorpion caught you and turned you into a people-robot! Retry Level 2 to return as yourself and find the antidote." : s.converted ? "A conversion beam or Guardian touched you. You became an MBS Guardian! Retry the arena to fight again." : `Retry Level ${s.level} with five hearts; you won't need to replay the earlier levels.`, [["retry", s.battleCheckpoint ? "Retry arena →" : `Retry Level ${s.level} →`], ["restart", "Restart story"]]]
         : stories[s.stage];
       const numberedScene = s.stage !== "repairedHome" && (playingStages.includes(s.stage) || ["wardrobeHome", "wardrobeBreach", "wardrobeCured", "fieldGate", "mindGate", "contestGate", "volcanoGate", "colosseumGate", "romanAccusation", "romanReward", "romanThanks", "romanPortal", "seaGate", "powerlessGate", "rainforestGate", "shadowGate", "lastStandGate", "waistlandersGate", "guardianDoor", "computerSpeech", "defiance", "computerExplosion"].includes(s.stage));
       ui.chapter.textContent = s.stage === "lost" ? `TRY AGAIN · ${dimension().toUpperCase()}` : numberedScene ? `LEVEL ${String(s.level).padStart(2, "0")} · ${dimension().toUpperCase()}` : chapter;
@@ -1179,15 +1409,27 @@
       ui.sizeState.textContent = s.playerPeopleRobot ? "PEOPLE-ROBOT" : s.level === 12 ? (s.tiny ? "TINY · WATCH READY" : "NORMAL SIZE · WATCH READY") : s.level === 11 ? (s.tiny ? "TINY · SHADOWS STILL FOLLOW" : "SHADOWS ARE CHASING YOU") : s.level === 10 ? (s.tiny ? "TINY · NO NEW DIVES" : "SHRINK / GROW · NO LASERS") : s.watchRepaired ? (s.tiny ? "TINY · WATCH FIXED" : "NORMAL SIZE · WATCH FIXED") : s.level === 9 ? (s.jamDiscovered ? "WATCH JAMMED · NO POWERS" : "NORMAL SIZE") : s.level === 8 ? `${s.tiny ? "TINY" : "NORMAL SIZE"} · WATER SLOWS YOU` : s.tiny ? (s.level === 7 ? "TINY · DODGE THE SPEARS" : s.level === 2 ? "TINY · SCORPIONS STILL CONVERT" : s.level === 4 || s.level === 5 ? "TINY · RAYS STILL HIT" : "TINY · UNNOTICED") : "NORMAL SIZE";
       ui.shrink.textContent = s.level === 9 && s.jamDiscovered ? "C · Watch jammed" : s.tiny ? "C · Grow" : "C · Shrink"; ui.shrink.disabled = !playingStages.includes(s.stage) || s.paused || s.stage === "lastStand" && Boolean(s.effect); ui.shrink.setAttribute("aria-pressed", String(s.tiny));
       ui.pause.disabled = ![...playingStages, "title", "portal", "homePortal", "wardrobeHome", "wardrobeBreach", "wardrobeCured", "colosseumGate", "romanAccusation", "romanReward", "romanThanks", "romanPortal", "powerlessReturn", "repairOffer", "watchRepair", "rainforestMission", "rainforestPortal", "darknessWarning", "shadowGate", "shadowReturn", "lastStandQuest", "lastStandGate", "waistlandersGate"].includes(s.stage); ui.pause.textContent = s.paused ? "Resume" : "Pause"; ui.paused.hidden = !s.paused;
-      ui.touchAction.hidden = !["watch", "bag", "sapphire", "homeDialogue", "vialReturn", "contestReveal", "computerSpeech", "romanAccusation", "romanReward", "repairOffer", "repairedHome", "rainforestMission", "darknessWarning", "lastStandQuest"].includes(s.stage); ui.touchAction.textContent = s.stage === "repairedHome" ? "Thanks, Sapphire!" : s.stage === "sapphire" ? "YES · Help" : s.stage === "homeDialogue" ? "Okay" : s.stage === "computerSpeech" ? "NO!" : "E · Continue";
-      ui.zap.hidden = !["contestants", "arena", "volcano", "colosseum", "repairedHome", "lastStand", "waistlanders"].includes(s.stage); ui.zap.disabled = s.paused || s.stage === "lastStand" && Boolean(s.effect);
-      ui.skipLevel.disabled = !playingStages.includes(s.stage) && s.stage !== "lost";
+      ui.touchAction.hidden = !["watch", "bag", "sapphire", "homeDialogue", "vialReturn", "contestReveal", "computerSpeech", "romanAccusation", "romanReward", "repairOffer", "repairedHome", "rainforestMission", "darknessWarning", "lastStandQuest", "warning", "vengeance", "challenge", "brother"].includes(s.stage); ui.touchAction.textContent = s.stage === "repairedHome" ? "Thanks, Sapphire!" : s.stage === "sapphire" ? "YES · Help" : s.stage === "homeDialogue" ? "Okay" : s.stage === "computerSpeech" ? "NO!" : "E · Continue";
+      ui.zap.hidden = !["contestants", "arena", "volcano", "colosseum", "repairedHome", "lastStand", "waistlanders", "swarm", "timithus"].includes(s.stage); ui.zap.disabled = s.paused || s.stage === "lastStand" && Boolean(s.effect);
+      if (s.level >= 14) {
+        ui.shrink.disabled = true;
+        if (s.failure) ui.story.textContent = s.failure;
+        if (s.stage === "won") ui.cityHud.hidden = true;
+      }
+      ui.skipLevel.disabled = s.level === 16 || !playingStages.includes(s.stage) && s.stage !== "lost";
       if (stageChanged && [...playingStages, "portal", "homePortal", "rainforestPortal"].includes(s.stage)) canvas.focus({ preventScroll: true });
       else if (stageChanged) ui.actions.querySelector("button")?.focus({ preventScroll: true });
     }
     if (s.effect) ui.sizeState.textContent = `${s.effect.label} · ${s.effect.remaining.toFixed(1)}s`;
     if (s.happy > 0) ui.sizeState.textContent = `OVERJOYED · ${s.happy.toFixed(1)}s · ♥ ↓`;
     if (s.stage === "sea" && s.inkBlind > 0) ui.sizeState.textContent = `INK · ${s.inkBlind.toFixed(1)}s`;
+    if (s.level >= 14) {
+      ui.sizeState.textContent = s.level === 15 ? Math.ceil(s.escapeTime) + "s LEFT" : dimension();
+      ui.distance.textContent = s.level < 16 ? "EXIT " + Math.round(Math.hypot(s.finishX-s.player.x,535-s.player.y)) + "m" :
+        s.stage === "swarm" ? s.foes.filter(f=>f.alive).length + " SHADOWS" :
+        s.stage === "timithus" ? "TIMITHUS " + s.foes[0].hp + "/14" : "NOVAPOCALYPSE";
+      return;
+    }
     ui.distance.textContent = s.level === 13 ? `EXIT · ${Math.round(Math.hypot(s.finishX-s.player.x,535-s.player.y))}m · ${s.cockroaches.filter(r=>r.alive).length} COCKROACHES` : s.level === 12 ? `${s.punchers.filter(p => p.alive).length} ATTACKERS · MACHINE ${s.machine?.destroyed ? "OFF" : `${s.machine?.hp}/12`}` : s.level === 11 ? `EXIT · ${Math.round(Math.hypot(s.finishX - s.player.x, 535 - s.player.y))}m · ${s.beacons.filter(b => !b.collected).length} LIGHTS LEFT` : s.level === 10 ? `SAPPHIRE · ${Math.round(Math.hypot(s.finishX - s.player.x, 535 - s.player.y))}m` : s.watchRepaired ? "POWERS RESTORED" : ["powerlessReturn", "repairOffer", "watchRepair"].includes(s.stage) ? "BACK WITH SAPPHIRE" : s.level === 9 && s.vial ? `VIAL · ${Math.round(Math.hypot(s.vial.x - s.player.x, s.vial.y - s.player.y))}m` : s.level === 2 ? `ANTIDOTE · ${Math.round(Math.hypot(s.finishX - s.player.x, 535 - s.player.y))}m · ${s.people.filter(person => person.peopleRobot).length} PEOPLE-ROBOTS` : s.level === 7 ? (s.romanWon ? `PORTAL · ${Math.round(Math.hypot(s.finishX - s.player.x, 535 - s.player.y))}m` : `${s.soldiers.filter(soldier => soldier.alive).length} OF 10 SOLDIERS LEFT`) : s.level === 6 || s.level === 8 ? `EXIT · ${Math.round(Math.hypot(s.finishX - s.player.x, 535 - s.player.y))}m` : s.level === 5 ? (s.portalOpen ? (s.secondVialCollected ? "ENTER THOUGHT PORTAL →" : "COLLECT THOUGHT VIAL →") : `${s.guardians.filter(g => g.alive).length} GUARDIANS LEFT`) : s.level === 4 && s.vial ? `VIAL · ${Math.round(Math.hypot(s.vial.x - s.player.x, s.vial.y - s.player.y))}m` : `${s.level === 3 ? "HOME" : "FINISH"} · ${Math.max(0, Math.round(s.finishX - s.player.x))}m`;
   }
   function action(name) {
@@ -1226,7 +1468,7 @@
     if (event.target?.closest?.("input, textarea, select, dialog")) return;
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(key)) event.preventDefault();
-    if (key === " " && event.target === canvas && ["contestants", "arena", "volcano", "colosseum", "repairedHome", "lastStand", "waistlanders"].includes(s.stage)) event.preventDefault();
+    if (key === " " && event.target === canvas && ["contestants", "arena", "volcano", "colosseum", "repairedHome", "lastStand", "waistlanders", "swarm", "timithus"].includes(s.stage)) event.preventDefault();
     game.keys.add(key);
     if (event.repeat) return;
     if (key === "c") { game.toggleShrink(); syncUI(); }
@@ -1245,7 +1487,7 @@
   function frame(time) {
     const dt = lastTime === null ? 0 : Math.min(.05, Math.max(0, (time - lastTime) / 1000)); lastTime = time;
     if (!document.hidden) game.update(dt);
-    window.ZapmanArcadeAudio?.register(()=>({active:playingStages.includes(s.stage),paused:s.paused,lost:s.stage==='lost',won:s.stage==='won',stage:s.stage,health:s.health,level:s.level,reward:s.beacons?.filter(b=>b.collected).length||0,shots:s.zaps?.length||0,throwCount:s.junkSerial||0,music:s.stage!=='title',mood:['shadow','powerless'].includes(s.stage)?'stealth':['arena','lastStand','volcano'].includes(s.stage)?'combat':s.stage==='sea'?'forest':'adventure'}));
+    window.ZapmanArcadeAudio?.register(()=>({active:playingStages.includes(s.stage),paused:s.paused,lost:s.stage==='lost',won:s.stage==='won',stage:s.stage,health:s.health,level:s.level,reward:s.beacons?.filter(b=>b.collected).length||0,shots:s.zaps?.length||0,throwCount:s.junkSerial||0,music:!['title','ending','won'].includes(s.stage),mood:['shadow','powerless'].includes(s.stage)?'stealth':['arena','lastStand','volcano'].includes(s.stage)?'combat':s.stage==='sea'?'forest':'adventure'}));
   syncUI(); draw(); requestAnimationFrame(frame);
   }
   window.ZapmanEducation?.register({ lost: () => s.stage === "lost", restore: () => { game.retryLevel(); syncUI(); draw(); }, release: () => game.keys.clear() });

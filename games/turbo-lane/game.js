@@ -10,6 +10,7 @@ const bestKey = "turbo-lane-best";
 const lanes = [300, 420, 540, 660];
 const levelTargets = { 1: 20, 2: 25, 3: 30, 4: 36 };
 const levelBaseSpeeds = { 1: 260, 2: 300, 3: 330, 4: 300 };
+const trafficPace = window.ZapmanDisplay?.get().slowTraffic ? .75 : 1;
 const keys = new Set();
 
 const car = {
@@ -55,7 +56,7 @@ function startLevel(nextLevel) {
   missiles = [];
   finishLine = null;
   spawnTimer = 0.55;
-  speed = levelBaseSpeeds[level];
+  speed = levelBaseSpeeds[level] * trafficPace;
   phase = "playing";
   transitionTimer = 0;
   updateHud();
@@ -139,6 +140,7 @@ function showFinishLine() {
 }
 
 function finishLevel() {
+  globalThis.ZapmanWallet?.award();
   finishLine = null;
   saveBest();
   if (level < 4) {
@@ -176,10 +178,10 @@ function update(dt) {
   }
 
   const speedCap = level === 4 ? 90 : level === 1 ? 85 : level === 2 ? 105 : 125;
-  speed = levelBaseSpeeds[level] + Math.min(dodged * 5, speedCap);
+  speed = (levelBaseSpeeds[level] + Math.min(dodged * 5, speedCap)) * trafficPace;
 
   if (!finishLine && spawned < levelTargets[level]) {
-    spawnTimer -= dt;
+    spawnTimer -= dt * trafficPace;
     if (spawnTimer <= 0) {
       spawnTraffic();
       const baseDelay = level === 4 ? 0.8 : level === 1 ? 0.82 : level === 2 ? 0.7 : 0.62;
@@ -189,7 +191,7 @@ function update(dt) {
   }
 
   for (const other of traffic) {
-    other.y += (speed + other.speedBoost) * dt;
+    other.y += (speed + other.speedBoost * trafficPace) * dt;
     other.wheelFrame += dt * (other.kind === "brown" ? 25 : 16);
     if (level === 2 && other.kind === "blue" && !other.hasFired && other.y > 35 && other.y < car.y - 145) {
       spawnMissile(other);
@@ -197,7 +199,7 @@ function update(dt) {
     }
   }
 
-  for (const missile of missiles) missile.y += (speed + missile.speed) * dt;
+  for (const missile of missiles) missile.y += (speed + missile.speed * trafficPace) * dt;
 
   const activeTraffic = [];
   for (const other of traffic) {
