@@ -35,13 +35,47 @@ const addOns = [
 
 let marketFilter = "all";
 
-function showAddOns(filter, focusKey) {
+function selectMarketTab(filter) {
   marketFilter = filter;
-  const settings = displaySettings.get();
   for (const button of market.querySelectorAll("nav [data-market]")) {
     button.setAttribute("aria-pressed", String(button.dataset.market === filter));
   }
+}
+
+const texturePacks = [
+  {key:"grunge", name:"Grunge", description:"Weathered timber, rusty metal and scuffed paint."},
+  {key:"skybolt", name:"Skybolt", description:"A flying hero, lightning badges and comic-book colours."}
+];
+
+function showTexturePacks(focusKey) {
+  selectMarketTab("textures");
+  marketContent.innerHTML = `
+    <div class="texture-heading"><h3>Texture packs</h3>
+      <button data-pack="" ${wallet.texture ? "" : "disabled"}>Restore original look</button>
+    </div>
+    <p>Buy once and switch whenever you like. Your saved backgrounds stay free and unchanged.</p>
+    <div class="texture-grid">${texturePacks.map(({key,name,description})=>{
+      const equipped = wallet.texture === key, owned = wallet.owns(key), price = wallet.prices[key];
+      const short = !owned && wallet.coins < price;
+      return `<article>
+        <img src="assets/textures/${key}.svg" alt="${name} texture preview">
+        <h4>${name}</h4><p>${description}</p>
+        <button data-pack="${key}" aria-pressed="${equipped}" ${short ? "disabled" : ""}>
+          ${equipped ? "✓ Equipped · Remove" : owned ? "Equip" : "Buy & equip · 🪙 " + price}
+        </button>
+        ${short ? `<small>Earn ${price-wallet.coins} more to unlock</small>` : ""}
+      </article>`;
+    }).join("")}</div>
+    <p role="status">${wallet.texture && !displaySettings.texture ? "Plain background, monochrome or declutter mode is hiding your pack." : "Packs change the menu, library and local games. Turn a pack off to see your usual background."}</p>`;
+  if (focusKey) marketContent.querySelector(`[data-pack="${focusKey}"]`).focus();
+  else marketContent.scrollTop = 0;
+}
+
+function showAddOns(filter, focusKey) {
+  selectMarketTab(filter);
+  const settings = displaySettings.get();
   const visible = addOns.filter(item => filter === "all" || settings[item.key]);
+  const active = filter === "enabled" && texturePacks.find(pack=>pack.key===wallet.texture);
   marketContent.innerHTML = visible.length ? `
     <div class="market-grid">
       ${visible.map(item => {
@@ -54,6 +88,13 @@ function showAddOns(filter, focusKey) {
       }).join("")}
     </div>` : '<p>Choose an add-on and turn it on to see it here.</p>';
   marketContent.scrollTop = 0;
+  if (active) {
+    if (!visible.length) marketContent.replaceChildren();
+    const manage = document.createElement("button");
+    manage.textContent = "✓ " + active.name + " · Manage texture packs";
+    manage.onclick = () => showTexturePacks(active.key);
+    marketContent.prepend(manage);
+  }
   const target = marketContent.querySelector(`[data-addon="${focusKey}"]`) || market.querySelector('[aria-pressed="true"]');
   target.focus();
 }
@@ -111,7 +152,9 @@ function showAddOn(item) {
 market.querySelector("nav").addEventListener("click", event => {
   const filter = event.target.closest("button")?.dataset.market;
   if (!filter) return;
-  if (filter === "backgrounds") {
+  if (filter === "textures") {
+    showTexturePacks();
+  } else if (filter === "backgrounds") {
     market.close();
     openFrontBackgrounds();
   } else {
@@ -120,6 +163,14 @@ market.querySelector("nav").addEventListener("click", event => {
 });
 
 marketContent.addEventListener("click", event => {
+  const pack = event.target.closest("[data-pack]");
+  if (pack) {
+    const key = pack.dataset.pack;
+    if (key && !wallet.owns(key) && !wallet.buy(key)) return showTexturePacks();
+    wallet.equip(wallet.texture === key ? "" : key);
+    showTexturePacks(key);
+    return;
+  }
   const card = event.target.closest("[data-addon]");
   if (card) showAddOn(addOns.find(item => item.key === card.dataset.addon));
 });

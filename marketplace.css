@@ -78,6 +78,16 @@
 .market-detail p { color: #d3dfed; line-height: 1.5; }
 #marketplace .market-detail button { margin: 6px 4px 0 0; }
 #marketplace [data-market="play"] { background: #13715e; }
+.texture-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.texture-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:18px; }
+.texture-grid article { background:#1e3045; border:1px solid #475871; border-radius:14px; padding:16px; }
+.texture-grid img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; }
+.texture-grid h4 { font: 2rem Chewy,sans-serif; margin:12px 0 0; }
+.texture-grid p, .texture-heading ~ p { line-height:1.5; color:#d3dfed; }
+.texture-grid small { display:block; margin-top:8px; }
+#marketplace [data-pack]:disabled { opacity:.65; cursor:default; }
+#marketplace .texture-grid button { background:#116d62; width:100%; }
+#marketplace .texture-grid button[aria-pressed="true"] { background:#ffda64; color:#142035; }
 @media (max-width: 900px) {
   #marketplace[open] { grid-template-columns: 1fr; grid-template-rows: auto auto minmax(0, 1fr); }
   #marketplace nav { flex-direction: row; overflow-x: auto; padding: 7px; }

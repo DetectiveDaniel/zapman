@@ -24,6 +24,7 @@ const bullets = [];
 const bombs = [];
 const sprays = [];
 const cloudClumps = [];
+const missiles = [];
 const enemies = [];
 const tnts = [];
 const warningSigns = [];
@@ -156,6 +157,14 @@ function setupLevelFour() {
     enemies.push({ x, y, w: 46, h: 58, type: "cloud-man", hp: 6, maxHp: 6,
       alive: true, hurt: 0, cloudTimer: .8, firing: 0 });
   }
+  for (const [x, floor] of [[680,465],[1560,355],[2610,320],[3680,300]]) {
+    enemies.push({x,y:floor-53,w:38,h:53,type:"bomber",hp:5,maxHp:5,alive:true,hurt:0,throwTimer:1.1});
+  }
+  for (const [x, floor] of [[878,460],[1930,410],[3020,410],[4070,370]]) {
+    enemies.push({x,y:floor-42,w:66,h:42,type:"launcher",hp:8,maxHp:8,
+      alive:true,hurt:0,reload:0,lock:null});
+    tnts.push({x:x-62,y:floor-58,w:56,h:58,lit:false,alive:true,dismissed:false});
+  }
   finish = { x: 4290, y: 230, w: 44, h: 140 };
 }
 
@@ -218,6 +227,7 @@ function setStatus(text) {
 }
 
 function enemyLabel(enemy) {
+  if (enemy.type === "launcher") return "Missile launcher";
   if (enemy.type === "cloud-man") return "Cloud man";
   if (enemy.type === "doctor") return "Evil doctor";
   if (enemy.type === "bomber") return "Bomber";
@@ -234,6 +244,7 @@ function clearLevel() {
   bombs.length = 0;
   sprays.length = 0;
   cloudClumps.length = 0;
+  missiles.length = 0;
   enemies.length = 0;
   tnts.length = 0;
   warningSigns.length = 0;
@@ -267,7 +278,7 @@ function startNextLevel(level) {
   const introductions = {
     2: "LEVEL 2: Dungeon danger! Avoid the evil doctors' death spray.",
     3: "LEVEL 3: Shark bay! Metal is solid for 3s, then gone for 3s. Wait on the wooden docks.",
-    4: "LEVEL 4: CLOUD CITY! Clouds bounce you. Springs launch you higher. Dodge the cloud men's clumps!"
+    4: "CLOUD CITY! Dodge bombs and red missile sights. Light TNT to blast the trucks, then run!"
   };
   setStatus(introductions[level]);
 }
@@ -321,6 +332,20 @@ function restart() {
   setStatus("Reach the finish. Spikes hurt. F punches.");
 }
 
+function defeatEnemy(enemy) {
+  enemy.alive = false;
+  burst(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#222", 22);
+  if (enemy.type !== "launcher") return;
+  // The truck's ammunition blasts nearby defenders off its roof.
+  burst(enemy.x+33,enemy.y+20,"#ff8b20",36);
+  for (const other of enemies) {
+    if (other.alive && Math.hypot(other.x-enemy.x,other.y-enemy.y)<140) {
+      other.alive=false;
+      burst(other.x+other.w/2,other.y+other.h/2,"#ffcc47",18);
+    }
+  }
+}
+
 function punch() {
   if (player.punchCooldown > 0 || paused || won || gameOver) return;
   player.punchCooldown = 0.28;
@@ -338,8 +363,7 @@ function punch() {
       hit = true;
       setStatus(`${enemyLabel(enemy)} hit: ${Math.max(0, enemy.hp)} left.`);
       if (enemy.hp <= 0) {
-        enemy.alive = false;
-        burst(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#222", 22);
+        defeatEnemy(enemy);
         setStatus(`${enemyLabel(enemy)} defeated!`);
       }
     }
@@ -392,7 +416,8 @@ function explodeTnt(tnt) {
   burst(tnt.x + tnt.w / 2, tnt.y + tnt.h / 2, "#ff5b21", 42);
   const blast = { x: tnt.x - 128, y: tnt.y - 128, w: tnt.w + 256, h: tnt.h + 256 };
   solids.forEach((solid) => {
-    if (solid.type !== "start" && overlaps(blast, solid)) solid.alive = false;
+    // The spring route must survive even if every truck is blown up.
+    if (currentLevel !== 4 && solid.type !== "start" && overlaps(blast, solid)) solid.alive = false;
   });
   enemies.forEach((enemy) => {
     if (enemy.alive && overlaps(blast, enemy)) {
@@ -440,6 +465,39 @@ function resolveSolids(entity) {
       entity.vx = 0;
     }
   });
+}
+
+function updateLauncher(truck, dt) {
+  truck.reload = Math.max(0, truck.reload - dt);
+  if (truck.reload > 0 || won) return;
+  const x = truck.x + 21, y = truck.y - 17;
+  if (!truck.lock) {
+    if (Math.abs(player.x - x) > 535) return;
+    truck.lock = { x:player.x + player.w / 2, y:player.y + player.h / 2, time:.72 };
+    return;
+  }
+  const aim = truck.lock;
+  aim.time -= dt;
+  if (aim.time > 0) return;
+  const angle = Math.atan2(aim.y - y, aim.x - x);
+  missiles.push({x:x-16,y:y-8,w:32,h:16,vx:Math.cos(angle)*335,vy:Math.sin(angle)*335,life:2.2});
+  truck.lock = null;
+  truck.reload = 2.4;
+}
+
+function updateMissiles(dt) {
+  for (let i=missiles.length-1; i>=0; i--) {
+    const m=missiles[i];
+    m.x+=m.vx*dt;
+    m.y+=m.vy*dt;
+    m.life-=dt;
+    if (overlaps(m,player)) {
+      burst(m.x+16,m.y+8,"#ff812c",16);
+      damagePlayer(1,"Missile hit! Move away from the red sights.");
+      m.life=0;
+    }
+    if (m.life<=0) missiles.splice(i,1);
+  }
 }
 
 function update(dt) {
@@ -507,6 +565,7 @@ function update(dt) {
     }
   });
 
+  if (paused) return;
   if (gun && !gun.picked && overlaps(player, gun)) {
     gun.picked = true;
     player.hasGun = true;
@@ -516,6 +575,7 @@ function update(dt) {
   enemies.forEach((enemy) => {
     if (!enemy.alive) return;
     enemy.hurt = Math.max(0, enemy.hurt - dt);
+    if (enemy.type === "launcher") return updateLauncher(enemy,dt);
     if (enemy.type === "cloud-man") {
       enemy.firing = Math.max(0, enemy.firing - dt);
       const originX = enemy.x + enemy.w / 2, originY = enemy.y + 25;
@@ -548,9 +608,10 @@ function update(dt) {
       }
     }
     if (enemy.type === "bomber") {
+      if (currentLevel === 4 && Math.abs(distance)>400) return;
       enemy.throwTimer -= dt;
       if (enemy.throwTimer <= 0) {
-        enemy.throwTimer = 5;
+        enemy.throwTimer = currentLevel === 4 ? 2.8 : 5;
         const dir = Math.sign(player.x - enemy.x) || 1;
         bombs.push({ x: enemy.x + enemy.w / 2, y: enemy.y + 14, w: 18, h: 18, vx: dir * 4.5, vy: -7, life: 3 });
         setStatus("A bomber threw a bomb!");
@@ -573,20 +634,26 @@ function update(dt) {
     enemies.forEach((enemy) => {
       if (enemy.alive && overlaps(bullet, enemy)) {
         enemy.hp = 0;
-        enemy.alive = false;
+        defeatEnemy(enemy);
         bullet.life = 0;
-        burst(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#202020", 24);
         setStatus("Direct hit!");
       }
     });
   });
 
+  updateMissiles(dt);
   bombs.forEach((bomb) => {
     bomb.vy += gravity * 0.45;
     bomb.x += bomb.vx;
     bomb.y += bomb.vy;
     bomb.life -= dt;
-    if (overlaps(bomb, player)) damagePlayer(99, "A bomb hit you. Press R to restart.");
+    if (overlaps(bomb, player)) {
+      if (currentLevel === 4) {
+        bomb.life=0;
+        burst(bomb.x,bomb.y,"#ff812c",12);
+        damagePlayer(1,"A bomber got you! Bounce over the next bomb.");
+      } else damagePlayer(99, "A bomb hit you. Press R to restart.");
+    }
   });
 
   sprays.forEach((spray) => {
@@ -941,6 +1008,56 @@ function drawOwBubble(x, y) {
   ctx.fillStyle = "#17202a";
   ctx.font = `20px ${pixelFont}`;
   ctx.fillText("OW!", bx + 8, by + 21);
+}
+
+const truckPixels = [
+  "....######.............",
+  "...#BB#GG#......#......",
+  "..#BBB#GG#.....#W#.....",
+  ".######GG#....#W#......",
+  "#GGGGGGGG#...#W#.......",
+  "#GGG###GG#..#W#..###...",
+  "#GG#OOO#G###W####OOO#..",
+  "####O#O#########O#O###.",
+  "...#OOO#.......#OOO#...",
+  "....###.........###...."
+];
+const rocketPixels = [
+  "#####","#RR#","#R#L#","#DLLL#"," #DLLL#","  #DLLL#",
+  "   #DLLL#","    #DLLL#","     #DLLL#","      #DLLL#",
+  "       #DLLL#","        #DLLL#","         #DLLL#","          #DD#"
+];
+const missilePixels = [
+  ".......##...","..######D#..",".#RLLLLLD#RY","#RRDDDDD#YOR",
+  ".#RLLLLLD#R.","..######D#..",".......##..."
+];
+const truckColors = {"#":"#090e16",G:"#154c22",L:"#48ac30",D:"#267e26",R:"#ff2117",
+  Y:"#fff426",O:"#ac662e",B:"#5bb6de",W:"#794024"};
+
+function drawPixelRows(rows,x,y,size) {
+  rows.forEach((row,j)=>{
+    for(let i=0;i<row.length;i++){
+      const color=truckColors[row[i]];
+      if(!color)continue;
+      ctx.fillStyle=color;
+      ctx.fillRect(x+i*size,y+j*size,size,size);
+    }
+  });
+}
+
+function drawLauncher(truck) {
+  const x=truck.x, y=truck.y+truck.h;
+  drawPixelRows(truckPixels,x,y-30,3);
+  if(truck.reload<1) drawPixelRows(rocketPixels,x+18,y-63,3);
+  if(!truck.lock)return;
+  const tx=Math.round(truck.lock.x),ty=Math.round(truck.lock.y);
+  ctx.fillStyle=Math.floor(levelTime*10)%2?"#ff293a":"#fff158";
+  // A dotted line shows the fixed trajectory. It never tracks after lock-on.
+  for(let i=1;i<20;i++)ctx.fillRect(Math.round(x+21+(tx-x-21)*i/20),Math.round(y-59+(ty-y+59)*i/20),4,4);
+  for(const side of [-1,1]){
+    ctx.fillRect(tx-2,ty+side*19-6,4,12);
+    ctx.fillRect(tx+side*19-6,ty-2,12,4);
+  }
 }
 
 function drawBomberSprite(x, y, phase = 0, throwing = false) {
@@ -1532,7 +1649,9 @@ function draw() {
 
   enemies.forEach((enemy) => {
     if (!enemy.alive) return;
-    if (enemy.type === "cloud-man") {
+    if (enemy.type === "launcher") {
+      drawLauncher(enemy);
+    } else if (enemy.type === "cloud-man") {
       drawCloudMan(enemy);
     } else if (enemy.type === "doctor") {
       drawDoctorSprite(enemy.x, enemy.y, performance.now() + enemy.x, enemy.sprayTimer > 2.05 || enemy.sprayTimer < 0.45);
@@ -1542,11 +1661,19 @@ function draw() {
       drawKnifeEnemySprite(enemy.x, enemy.y, performance.now() + enemy.x, enemy.attack > 0.32);
     }
     ctx.fillStyle = "#e83f4f";
-    ctx.fillRect(enemy.x - 4, enemy.y - 14, enemy.w + 8, 6);
+    const barY=enemy.y-(enemy.type==="launcher"?34:14);
+    ctx.fillRect(enemy.x - 4, barY, enemy.w + 8, 6);
     ctx.fillStyle = "#5bd36b";
-    ctx.fillRect(enemy.x - 4, enemy.y - 14, (enemy.w + 8) * (enemy.hp / enemy.maxHp), 6);
+    ctx.fillRect(enemy.x - 4, barY, (enemy.w + 8) * (enemy.hp / enemy.maxHp), 6);
   });
 
+  for(const m of missiles){
+    ctx.save();
+    ctx.translate(Math.round(m.x+16),Math.round(m.y+8));
+    ctx.scale(m.vx>0?-1:1,1);
+    drawPixelRows(missilePixels,-16,-10,3);
+    ctx.restore();
+  }
   bombs.forEach((bomb) => {
     ctx.fillStyle = "#202020";
     ctx.fillRect(bomb.x, bomb.y, 18, 18);

@@ -88,6 +88,7 @@
   function terrain(){
     const r=regions[s.id];
     c.fillStyle=r.ground;c.fillRect(0,0,960,540);
+    window.ZapmanDisplay?.paintTexture?.(c,0,0,960,540,.24);
     c.fillStyle="#fff5bd33";c.beginPath();c.ellipse(480,280,354,183,-.15,0,Math.PI*2);c.fill();
     for(let i=1;i<220;i++){
       const x=i*241%960,y=i*i*17%540;

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="288" viewBox="0 0 512 288">
+<defs>
+  <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence baseFrequency=".017 .32" numOctaves="4" stitchTiles="stitch" seed="6"/>
+    <feColorMatrix values="1 0 0 0 .08 1 0 0 0 0 .8 0 0 0 -.13 0 0 0 1 0"/>
+  </filter>
+  <filter id="wear" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".058" numOctaves="4" stitchTiles="stitch"/>
+    <feColorMatrix values="0 0 0 0 .08 0 0 0 0 .1 0 0 0 0 .04 6 0 0 0 -3.1"/>
+  </filter>
+  <g id="knot" fill="none" stroke="#28180f">
+    <path d="M-117 1Q-50 4-24-9T23-8Q44-1 127-4M-88 5Q-45 3-24 11T12 11Q42 4 85 5"/>
+    <ellipse rx="23" ry="8" stroke-width="2"/><ellipse rx="13" ry="6" fill="#251710"/>
+    <path d="M0 0L36-3L52 0L111-2L53 3L36 1Z" fill="#201610"/>
+  </g>
+  <g id="bolt">
+    <circle r="6" fill="#291b17"/><circle cy="-1" r="4" fill="#ac7548"/>
+    <path d="M-3 1L3-3" stroke="#37251f" stroke-width="2"/>
+  </g>
+  <g id="seam"><path d="M0 0H512" stroke="#180f0c" stroke-width="5"/><path d="M0 4H512" stroke="#c39764" stroke-width="2"/></g>
+</defs>
+<path fill="#704326" d="M0 0H512V288H0Z"/>
+<path fill="#533521" d="M0 72H512V144H0ZM0 216H512V288H0Z"/>
+<path fill="#8e5932" d="M0 144H512V216H0Z"/>
+<path filter="url(#grain)" opacity=".8" d="M0 0H512V288H0Z"/>
+<use xlink:href="#knot" x="158" y="38"/><use xlink:href="#knot" x="359" y="111"/>
+<use xlink:href="#knot" x="116" y="248"/><use xlink:href="#knot" x="419" y="170"/>
+<use xlink:href="#seam"/><use xlink:href="#seam" y="72"/><use xlink:href="#seam" y="144"/><use xlink:href="#seam" y="216"/>
+<path fill="#211b15" d="M0 145L81 136L67 144L203 142L145 150L51 147L0 153ZM512 216L350 209L402 215L275 224L439 221L478 231L512 224Z"/>
+<path stroke="#171619" stroke-width="3" fill="#53443b" d="M292 0H319V72H292ZM51 72H78V144H51ZM216 144H243V216H216ZM398 216H425V288H398Z"/>
+<use xlink:href="#bolt" x="306" y="14"/><use xlink:href="#bolt" x="306" y="58"/>
+<use xlink:href="#bolt" x="64" y="86"/><use xlink:href="#bolt" x="64" y="130"/>
+<use xlink:href="#bolt" x="229" y="158"/><use xlink:href="#bolt" x="229" y="202"/>
+<use xlink:href="#bolt" x="411" y="230"/><use xlink:href="#bolt" x="411" y="274"/>
+<path filter="url(#wear)" opacity=".78" d="M0 0H512V288H0Z"/>
+</svg>

@@ -32,16 +32,19 @@
   let saved;
   try { saved = JSON.parse(localStorage.getItem(storageKey)); } catch { /* Defaults work without storage. */ }
   const params = new URL(location.href).searchParams;
-  const prices = { slowTraffic: 2, moonJump: 3, extraHearts: 4, speedyKart: 6, endlessHeroes: 10 };
+  const packs = ["grunge", "skybolt"];
+  const prices = { slowTraffic: 2, moonJump: 3, extraHearts: 4, speedyKart: 6, endlessHeroes: 10, grunge: 3, skybolt: 3 };
   const walletKey = "zapman-wallet-v1";
   const localFile = new URL(location.href).protocol === "file:";
-  let wallet = { coins: 0, owned: [], revision: 0 };
+  let wallet = { coins: 0, owned: [], revision: 0, texture: "" };
   function readWallet(raw) {
     try {
       const data = JSON.parse(raw);
       if (Number.isSafeInteger(data?.coins) && data.coins >= 0 && Number.isSafeInteger(data.revision) &&
           data.revision >= wallet.revision && Array.isArray(data.owned)) {
-        wallet = { coins: data.coins, owned: Object.keys(prices).filter(id => data.owned.includes(id)), revision: data.revision };
+        const owned = Object.keys(prices).filter(id => data.owned.includes(id));
+        const texture = packs.includes(data.texture) && owned.includes(data.texture) ? data.texture : "";
+        wallet = { coins: data.coins, owned, revision: data.revision, texture };
       }
     } catch { /* Ignore malformed saves. */ }
   }
@@ -59,6 +62,15 @@
   window.ZapmanWallet = {
     prices,
     get coins() { return wallet.coins; },
+    get texture() { return wallet.texture; },
+    equip(key) {
+      refreshWallet();
+      if (key !== "" && !(packs.includes(key) && wallet.owned.includes(key))) return false;
+      wallet.texture = key;
+      saveWallet();
+      notify();
+      return true;
+    },
     owns: key => wallet.owned.includes(key),
     buy(key) {
       refreshWallet();
@@ -83,12 +95,12 @@
   let settings = decode(params.get("display")) || normalize(saved);
   namedFlags.forEach(key => { settings[key] = params.has(key) ? params.get(key) === "1" : saved?.[key] === true; });
   function checkOwnership() {
-    for (const key of Object.keys(prices)) if (!wallet.owned.includes(key)) settings[key] = false;
+    for (const key of namedFlags) if (prices[key] && !wallet.owned.includes(key)) settings[key] = false;
   }
   checkOwnership();
   try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* File URLs still carry the settings. */ }
   const stylesheet = document.createElement("link");
-  stylesheet.rel = "stylesheet"; stylesheet.href = new URL("display-settings.css", scriptUrl).href; document.head.append(stylesheet);
+  stylesheet.rel = "stylesheet"; stylesheet.href = new URL("display-settings.css?v=textures", scriptUrl).href; document.head.append(stylesheet);
   let filterReady = false;
   function installMonochromeFilter() {
     if (filterReady) return;
@@ -105,8 +117,19 @@
     document.body.append(svg);
     filterReady = true; document.documentElement.classList.add("zapman-filter-ready");
   }
+  let activePack = "", textureImage;
   function apply() {
     const root = document.documentElement;
+    const pack = settings.plainBackground || settings.colorBlind || settings.declutter ? "" : wallet.texture;
+    for (const id of packs) root.classList.toggle("pack-" + id, pack === id);
+    if (activePack !== pack) {
+      activePack = pack;
+      textureImage = null;
+      if (pack) {
+        textureImage = document.createElement("img");
+        textureImage.src = new URL("assets/textures/" + pack + ".svg", scriptUrl).href;
+      }
+    }
     const classNames = { hugeFont: "zapman-huge-font", lexieFont: "zapman-lexie-font", colorBlind: "zapman-monochrome", declutter: "zapman-declutter", plainBackground: "zapman-plain-background" };
     Object.entries(classNames).forEach(([key, name]) => root.classList.toggle(name, settings[key]));
     const color = palettes[settings.scheme][1];
@@ -137,6 +160,15 @@
   function notify() { apply(); window.dispatchEvent(new CustomEvent("zapman-display-change", { detail: { ...settings } })); }
   window.ZapmanDisplay = {
     palettes, get: () => ({ ...settings }),
+    get texture() { return activePack; },
+    paintTexture(ctx, x, y, width, height, opacity = .3) {
+      if (!textureImage?.naturalWidth) return;
+      ctx.save();
+      ctx.globalAlpha *= opacity;
+      ctx.fillStyle = ctx.createPattern(textureImage, "repeat");
+      ctx.fillRect(x, y, width, height);
+      ctx.restore();
+    },
     set(key, value) {
       settings = normalize({ ...settings, [key]: value });
       checkOwnership();
@@ -148,7 +180,9 @@
   };
   window.addEventListener("storage", event => {
     if (event.key === walletKey) {
+      const previous = wallet.texture;
       refreshWallet();
+      if (wallet.texture !== previous) notify();
       window.dispatchEvent(new CustomEvent("zapman-wallet"));
       return;
     }

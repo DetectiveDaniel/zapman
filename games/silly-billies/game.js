@@ -1059,6 +1059,7 @@ function draw() {
   ctx.save();
   if (state.shake > 0) ctx.translate((Math.random() - .5) * 12, (Math.random() - .5) * 8);
   drawBackground();
+  window.ZapmanDisplay?.paintTexture?.(ctx,0,0,W,GROUND,.24);
   drawWorld();
   if (state.powerupBanner > 0) {
     ctx.save();

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="288" viewBox="0 0 512 288">
+<defs>
+  <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2" fill="#001849" opacity=".37"/></pattern>
+  <g id="badge" stroke="#091d43" stroke-width="5" stroke-linejoin="round">
+    <circle r="43" fill="#ffcc32"/><circle r="34" fill="#d5203b"/>
+    <path fill="#ffed63" d="M2-55L-27 10H-5L-14 55L29-11H7L28-55Z"/>
+  </g>
+  <g id="hero" stroke="#081937" stroke-linejoin="round" stroke-width="4">
+    <path fill="#e72a41" d="M-28-7Q-96-66-173-28L-137-22L-171 2L-82 0L-127 33L-14 26Z"/>
+    <path fill="#811c46" d="M-36 0L-114-28L-88-9L-126-4Z"/>
+    <path fill="#1979de" d="M-20-13L-72 5L-144 47L-125 54L-54 29L-12 26L19 8L69 0L66-14L8-16Z"/>
+    <path fill="#ffcd30" d="M-104 26L-93 43L-147 61L-153 51ZM50-18L67-20L76-26L91-23L94-9L84-1L52 3Z"/>
+    <path fill="#2559ad" d="M-47 6L-65-6L-94 20L-80 29L-62 14L-45 20Z"/>
+    <path fill="#ffc92d" d="M-79 7L-66 19L-88 38L-103 26Z"/>
+    <path fill="#173360" d="M-20-18Q-14-51 18-36L32-22L20 2L-1 4Z"/>
+    <path fill="#ffcb32" d="M-16-30L-35-45L-28-21L-10-12L15-14L27-25L-5-23Z"/>
+    <path fill="white" stroke-width="2" d="M0-19L18-22L8-16Z"/>
+    <use xlink:href="#badge" transform="translate(-24 7) scale(.38)"/>
+  </g>
+</defs>
+<path fill="#1555ae" d="M0 0H512V288H0Z"/>
+<path fill="#168ee3" d="M0 0L290 135L0 83ZM512 0L300 137L512 62ZM0 288L285 146L0 220ZM512 288L297 145L512 203Z"/>
+<path fill="url(#dots)" d="M0 0H512V288H0Z"/>
+<path fill="#fff7c1" d="M0 173L177 121L0 183ZM512 98L417 118L512 82ZM60 288L237 203L105 288ZM291 0L282 77L311 0Z"/>
+<use xlink:href="#badge" transform="translate(74 69) rotate(10)"/>
+<use xlink:href="#badge" transform="translate(446 220) rotate(10) scale(.92)"/>
+<use xlink:href="#hero" transform="translate(300 139) rotate(-19) scale(1.28)"/>
+<path fill="#fffab3" d="M160 29L166 50L185 55L166 59L160 80L155 59L133 55L155 50ZM331 179L335 194L353 200L335 203L331 224L327 203L310 200L327 194Z"/>
+</svg>

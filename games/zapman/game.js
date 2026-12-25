@@ -152,6 +152,7 @@
     ctx.save(); ctx.translate(-Math.round(camera.x), -camera.y);
     rect(camera.x, 0, W, 950, "#425a70"); rect(0, 305, s.width, 420, "#b7b9ae");
     rect(0, 350, s.width, 325, "#33465c"); rect(0, 350, s.width, 6, "#f1e6b9"); rect(0, 669, s.width, 6, "#f1e6b9");
+    window.ZapmanDisplay?.paintTexture?.(ctx,camera.x,356,W,313,.36);
     for (let x = Math.floor(camera.x / 80) * 80; x < camera.x + W + 80; x += 80) {
       rect(x, 305, 1, 45, "#8f9c9f"); rect(x, 675, 1, 50, "#8f9c9f"); rect(x + 8, 504, 42, 4, "#e4ca86"); rect(x + 8, 514, 42, 4, "#e4ca86");
       if (x % 240 === 0) { rect(x + 12, 392, 32, 2, "#41566b"); rect(x + 25, 612, 18, 2, "#41566b"); }

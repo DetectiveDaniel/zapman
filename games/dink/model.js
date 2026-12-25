@@ -39,7 +39,7 @@
     }
     function hurt(){
       const p=s.hero;
-      if(p.hurt>0||p.dash>0||cheat("invincibility"))return;
+      if(p.hurt>0||p.dash>0)return;
       p.hurt=1.15;burst(p,"#ff6363");
       if(--p.hp===0)s.mode="lost";
     }

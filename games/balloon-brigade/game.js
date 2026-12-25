@@ -2,7 +2,7 @@
   "use strict";
   const $=id=>document.getElementById(id);
   const {create,finish,obstacles,boxes}=BalloonBrigade;
-  const game=create(()=>window.ZapmanWallet?.award(),()=>window.ZapmanDisplay?.get().invincibility);
+  const game=create(()=>window.ZapmanWallet?.award());
   const {s}=game;
   const scene=$("world"), actors=$("actors"), sky=$("sky");
   const repeat=(count,fn)=>Array.from({length:count},(_,i)=>fn(i)).join("");
@@ -59,7 +59,7 @@
     $("distance").setAttribute("transform",`translate(${-offset*.32})`);
     for(const g of [scene,actors,$("trail")])g.setAttribute("transform",`translate(${-offset})`);
     $("craft").setAttribute("transform",`translate(${s.x} ${s.y}) rotate(${s.vy*.04})`);
-    $("bubble").style.display=game.invincible()?"":"none";
+    $("bubble").style.display=s.shield>0?"":"none";
     boxes.forEach((_,i)=>actors.children[i].style.display=s.collected.has(i)?"none":"");
     s.birds.forEach((b,i)=>actors.children[i+boxes.length].setAttribute("transform",`translate(${b.x} ${b.y})`));
     if(painted>s.trail.length){$("trail").replaceChildren();painted=0;}
@@ -72,7 +72,7 @@
     }
     $("progress").style.width=Math.min(100,(s.x-155)/(finish-155)*100)+"%";
     $("arrow").style.transform=`rotate(${s.wind}rad)`;
-    $("status").textContent=s.shield>0?"Invincible "+s.shield.toFixed(1)+"s":game.invincible()?"Invincible":"";
+    $("status").textContent=s.shield>0?"Invincible "+s.shield.toFixed(1)+"s":"";
     if(lastMode!==s.mode)displayMode();
   }
   function displayMode(){

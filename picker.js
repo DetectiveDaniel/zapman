@@ -301,7 +301,7 @@ const gameLibrary = [
     preview: "assets/game-previews/tnt-parkour.png",
     theme: "#2f2f2f",
     accent: "#ff5a1f",
-    summary: "Cross four parkour levels, from TNT hazards and a dungeon to Shark Bay and Cloud City. Level 4 has springs, bouncy cloud platforms and stationary white cloud men that fire cloud clumps when you get close. Reach the crossed flags to win.",
+    summary: "Cross four parkour levels, from TNT hazards and a dungeon to Shark Bay and Cloud City. Bounce over bombers, dodge cloud clumps and move out of the missile sights. Light TNT to blow up launcher trucks, then sprint to safety. Reach the crossed flags to win.",
   },
   {
     folder: "turbo-lane",
@@ -711,7 +711,7 @@ function frontGamePanel(folder) {
 
 function updateFrontVideos() {
   const settings = displaySettings.get();
-  const paused = frontBackground === drawing || settings.declutter || settings.plainBackground || settings.colorBlind ||
+  const paused = displaySettings.texture || frontBackground === drawing || settings.declutter || settings.plainBackground || settings.colorBlind ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   for (const video of pickerRoot.querySelectorAll(".front-game video")) {
     if (paused) video.pause();
@@ -720,6 +720,42 @@ function updateFrontVideos() {
 }
 
 window.addEventListener("zapman-display-change", updateFrontVideos);
+
+const weeklySplashes = [
+  "🥔 Potatoes gonna potate!",
+  "🐢 Rainbow turtle?",
+  "🐝 Honey, I grew the bees!",
+  "🐔 Chicken Jockey!",
+  "📚 Have you finished your homework?",
+  "🐷 Ride the pig!",
+  "🤣 Look mum, I'm in a splash!",
+  "🐛 Don't look directly at the bugs!",
+  "🦙 Llama, llama, duck!",
+  "💛 100% more yellow text!",
+  "👀 So. You read splash text.",
+  "🥜 May contain nuts!"
+];
+
+function weeklySplash(now = new Date()) {
+  // Count local calendar days without daylight-saving offsets.
+  const day = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const week = Math.floor((day - Date.UTC(2026, 11, 21)) / 604800000);
+  const n = weeklySplashes.length;
+  return weeklySplashes[((week % n) + n) % n];
+}
+
+let splashTimer;
+function refreshSplash() {
+  clearTimeout(splashTimer);
+  const splash = pickerRoot.querySelector(".picker-front-splash");
+  if (!splash) return;
+  const now = new Date();
+  splash.textContent = weeklySplash(now);
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + 7 - (now.getDay() + 6) % 7);
+  monday.setHours(0, 0, 0, 0);
+  splashTimer = setTimeout(refreshSplash, monday - now);
+}
 
 function renderFrontMenu() {
   pickerRoot.innerHTML = `
@@ -736,7 +772,7 @@ function renderFrontMenu() {
       <div class="picker-front">
       <header class="picker-front-heading">
         <h1 id="frontMenuTitle" class="picker-front-title">ZAPMAN.UK</h1>
-        <p class="picker-front-splash">Now fun!</p>
+        <p class="picker-front-splash"></p>
       </header>
       <nav class="picker-front-actions" aria-label="Main menu">
         <button class="front-play" type="button" data-picker-action="front-play">Play</button>
@@ -745,6 +781,7 @@ function renderFrontMenu() {
       </nav>
       </div>
     </section>`;
+  refreshSplash();
   updateFrontVideos();
 }
 

@@ -1,7 +1,8 @@
 const assert=require("node:assert/strict");
 require("../games/balloon-brigade/model.js");
 let rewards=0;
-const game=BalloonBrigade.create(()=>rewards++);
+// The old global invincibility callback must not protect the balloon.
+const game=BalloonBrigade.create(()=>rewards++,()=>true);
 const {s}=game;
 function tick(n){for(let i=0;i<n;i++)game.step(1/120);}
 game.toggle();
@@ -33,6 +34,13 @@ assert.equal(s.shield,5);
 s.x=625;s.y=275;
 tick(1);
 assert.equal(s.mode,"flying");
+s.x=140;s.y=100;
+tick(600);
+assert.equal(s.shield,0);
+s.x=625;s.y=275;
+tick(1);
+assert.equal(s.mode,"lost");
+game.toggle();
 game.end("End flight");
 assert.equal(s.mode,"lost");
 assert.equal(rewards,0);

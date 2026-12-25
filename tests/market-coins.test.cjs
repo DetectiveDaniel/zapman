@@ -34,3 +34,31 @@ assert(reload.ZapmanWallet.owns("speedyKart") && reload.ZapmanDisplay.get().spee
 const link=page("file:///arcade/index.html").ZapmanDisplay.withSettings("game.html");
 data.clear();
 assert.equal(page(link).ZapmanWallet.coins,total-6);
+
+// Texture packs are exclusive, persist through navigation and never change add-ons.
+data.clear();
+const store=page(url), packs=store.ZapmanWallet;
+assert.equal(packs.equip("grunge"),false);
+assert.equal(packs.equip("speedyKart"),false);
+for(let i=0;i<6;i++)packs.award();
+const starting=packs.coins;
+for(const key of ["grunge","skybolt"]){
+  assert(packs.buy(key));
+  assert(packs.equip(key));
+  assert.equal(store.ZapmanDisplay.texture,key);
+  assert(!packs.buy(key));
+}
+assert.equal(page(url).ZapmanDisplay.texture,"skybolt");
+assert(packs.equip("grunge"));
+store.ZapmanDisplay.set("plainBackground",true);
+assert.equal(store.ZapmanDisplay.texture,"");
+store.ZapmanDisplay.set("plainBackground",false);
+assert.equal(store.ZapmanDisplay.texture,"grunge");
+const local=page("file:///arcade/index.html").ZapmanDisplay.withSettings("games/dink/index.html");
+data.clear();
+const game=page(local);
+assert.equal(game.ZapmanDisplay.texture,"grunge");
+assert(game.ZapmanWallet.equip(""));
+assert.equal(game.ZapmanDisplay.texture,"");
+assert(game.ZapmanWallet.owns("skybolt"));
+assert.equal(game.ZapmanWallet.coins,starting-6);

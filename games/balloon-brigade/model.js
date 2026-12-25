@@ -8,7 +8,7 @@
     ["tower",2630,192,119],["fan",2840,390,82],["umbrella",3010,318,100]
   ].map(([kind,x,y,w])=>({kind,x,y,w}));
   const boxes = [[826,174],[1870,190],[2810,123]];
-  function create(award=()=>{},cheat=()=>false){
+  function create(award=()=>{}){
     const s={trails:false};
     function reset(){
       Object.assign(s,{mode:"ready",x:155,y:210,speed:55,pressure:5,vy:0,time:0,
@@ -50,7 +50,7 @@
       boxes.forEach(([x,y],i)=>{
         if(!s.collected.has(i)&&hit(x,y,20,20)){s.collected.add(i);s.shield=5;}
       });
-      if(s.shield>0||cheat()){
+      if(s.shield>0){
         s.y=Math.max(51,Math.min(464,s.y));
       }else{
         if(s.y<=49||s.y>=466)return end("You hit the edge of the sky.");
@@ -63,7 +63,7 @@
       if(s.x>=finish){s.mode="won";award();}
     }
     reset();
-    return {s,toggle,adjust,end,step,invincible:()=>s.shield>0||cheat()};
+    return {s,toggle,adjust,end,step};
   }
   globalThis.BalloonBrigade={create,finish,obstacles,boxes};
 })();
