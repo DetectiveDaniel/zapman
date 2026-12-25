@@ -66,6 +66,14 @@ const gameLibrary = [
     summary: "Choose Daniel, Max, Mary, Leopold or Leila in a realistic third-person adventure. Fire lightning from your hands, dodge the big guards' purple zaps, and recover three case files. WASD or arrows move, hold Space or click to fire, Shift dashes, and P pauses. Includes touch controls.",
   },
   {
+    folder: "dink",
+    title: "Dink: The Legend of Gronda",
+    preview: "games/dink/dink.svg",
+    theme: "#12323d",
+    accent: "#ffdc82",
+    summary: "Explore Drydrel (Dr-oo-da-le) as Dink the archer. Choose your route, earn four seals and challenge the dragon at Gronda Keep. Move with arrows or WASD, hold Space to shoot the nearest monster, click to aim and press Shift to dodge.",
+  },
+  {
     folder: "fighters",
     title: "FIGHTERS!",
     preview: "assets/game-previews/fighters.png",

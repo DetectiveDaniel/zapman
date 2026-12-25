@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dink: The Legend of Gronda</title>
+<link rel="stylesheet" href="style.css">
+<script src="../../display-settings.js"></script>
+<script src="../../educational-questions.js"></script>
+<script src="../../educational-mode.js"></script>
+</head>
+<body>
+<main>
+<header><img src="dink.svg" alt="Dink, the archer"><h1>Dink<span>The Legend of Gronda</span></h1><strong id="count"></strong></header>
+<section id="map" aria-label="Choose your destination in Drydrel"></section>
+<section id="battle" hidden>
+<canvas width="960" height="540" tabindex="0" aria-label="Move with arrows or WASD. Hold Space to shoot. Shift to dodge."></canvas>
+<div id="hud"><span id="life"></span><span id="place"></span></div>
+<div id="dialog" hidden><h2></h2><p></p><button id="again"></button><button id="back">World map</button></div>
+</section>
+<footer>
+<div id="guide"><b>Drydrel</b> (Dr-oo-da-le) · Choose a region. Win four seals to open Gronda Keep.</div>
+<div id="controls" hidden><button id="home">Map</button><button id="pause">Pause</button><button id="dash">Dodge</button><button id="fire">Shoot</button></div>
+<small id="help">Move with arrows or WASD · Hold Space for nearest enemy · Click to aim · Shift to dodge</small>
+</footer>
+</main>
+<script src="../../arcade-audio.js"></script>
+<script src="model.js"></script><script src="game.js"></script>
+<script src="../../game-picker-back.js"></script>
+</body></html>
