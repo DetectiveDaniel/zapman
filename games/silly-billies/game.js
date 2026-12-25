@@ -39,6 +39,11 @@ let particles = [];
 let pickups = [];
 let obstacles = [];
 let weaponPickup = null;
+let roses = [], heartBombs = [];
+const battlefieldSpikes = [540, 1460, 2170, 3010, 3750, 4590, 5360, 6180, 6990, 7680]
+  .map((x,i)=>({x, w: i%2 ? 90 : 110, h: 42, type:"spikes"}));
+const witherPatrols = [990,1780,2570,3330,4110,4930,5710,6500,7320]
+  .map(x=>[x,"wither",4]);
 let audioContext = null;
 let musicTimer = null;
 let musicStep = 0;
@@ -204,19 +209,25 @@ function makeEnemies(plan) {
 
 function loadLevel(level) {
   const levelTwo = level === 2, underwater = level === 3;
-  const keepBlaster = underwater && player.superBlaster;
+  const battlefield = level === 4;
+  const keepBlaster = level >= 3 && player.superBlaster;
+  roses = [];
+  heartBombs = [];
   state.level = level;
   state.cameraX = 0;
   state.powerupBanner = 0;
-  obstacles = (underwater ? levelThreeObstacles : levelTwo ? levelTwoObstacles : levelOneObstacles).map(item => ({ ...item }));
-  enemies = makeEnemies(underwater ? levelThreeEnemyPlan : levelTwo ? levelTwoEnemyPlan : enemyPlan);
+  obstacles = [levelOneObstacles,levelTwoObstacles,levelThreeObstacles,battlefieldSpikes][level-1].map(item => ({ ...item }));
+  enemies = makeEnemies([enemyPlan,levelTwoEnemyPlan,levelThreeEnemyPlan,witherPatrols][level-1]);
+  if (battlefield) for (const e of enemies) {
+    Object.assign(e,{w:104,h:86,y:GROUND-95,vx:-84,travel:0,shootTimer:.45});
+  }
   if (underwater) for (const enemy of enemies) {
     if (enemy.type === "drain") {enemy.w=64;enemy.h=62;enemy.y=GROUND+8;enemy.vx=0;}
     if (enemy.type === "bat") {enemy.w=58;enemy.h=32;enemy.y=GROUND-120;enemy.vx=95;}
   }
   lasers = [];
   particles = [];
-  pickups = (underwater ? [1320, 3060, 4510, 5630, 7350] : levelTwo ? [950, 2520, 4540, 6150] : [1700, 3400, 5100, 6650])
+  pickups = (battlefield ? [575,2210,3790,5400,7010] : underwater ? [1320, 3060, 4510, 5630, 7350] : levelTwo ? [950, 2520, 4540, 6150] : [1700, 3400, 5100, 6650])
     .map((x, i) => ({ x, y: 330 - i % 2 * 35, taken: false, phase: i }));
   weaponPickup = levelTwo ? { x: 6870, y: 346, w: 70, h: 48, taken: false, phase: 0 } : null;
   player.x = 140;
@@ -269,6 +280,11 @@ function showNextLevel() {
   messageTitleEl.textContent = drain ? "LEVEL 3: UNDER THE DRAIN!" : "LEVEL 2: ROBOT RUCKUS!";
   messageTextEl.textContent = drain ? "Into the flooded tunnels! Watch for bubbles: underwater monsters pop out of drain holes. Dodge swooping bats, zap waterproof robots and find the exit!" : "The night shift is even sillier. Find the grey Super Silly Blaster near the end—its giant shots defeat anything in one hit!";
   startButton.textContent = drain ? "ENTER THE DRAIN!" : "START LEVEL 2!";
+  if (state.level === 3) {
+    messageTitleEl.textContent = "LEVEL 4: ROSEBOMB BATTLEFIELD!";
+    messageTextEl.textContent = "Pink Withers ahead! Dodge the marked heart blasts, jump over thorny roses and spikes, and fire at the three smiling heads. Reach the flag!";
+    startButton.textContent = "INTO BATTLE!";
+  }
   sfx("level");
   globalThis.ZapmanWallet?.award();
 }
@@ -286,9 +302,9 @@ function endGame(won) {
   if (won) globalThis.ZapmanWallet?.award();
   state.mode = won ? "won" : "lost";
   messageEl.classList.remove("hidden");
-  messageTitleEl.textContent = won ? "ALL THREE LEVELS SAVED!" : "BILLIE GOT BONKED!";
+  messageTitleEl.textContent = won ? "ALL FOUR LEVELS SAVED!" : "BILLIE GOT BONKED!";
   messageTextEl.textContent = won
-    ? `You cleared all three levels with ${player.hearts} hearts left and scored ${state.score.toLocaleString()} points! The Super Silly Blaster is officially too powerful.`
+    ? `You cleared all four levels with ${player.hearts} hearts left and scored ${state.score.toLocaleString()} points! Silly City is safe!`
     : "Those silly villains got you this time. Dust off your trainers and give it another go!";
   startButton.textContent = won ? "RUN IT AGAIN!" : "TRY AGAIN!";
   if (won) sfx("win");
@@ -445,6 +461,7 @@ function update(dt) {
     }
   }
   updateEnemies(dt);
+  if (state.level === 4) updateBattlefield(dt);
   updateLasers(dt);
   updateParticles(dt);
 
@@ -452,9 +469,51 @@ function update(dt) {
   state.cameraX += (targetCamera - state.cameraX) * Math.min(1, dt * 5);
   updateHud();
   if (state.mode === "playing" && player.x >= WORLD_END - 230) {
-    if (state.level < 3) showNextLevel();
+    if (state.level < 4) showNextLevel();
     else endGame(true);
   }
+}
+
+function patrolWither(e,dt) {
+  e.x += e.vx*dt;
+  e.travel += Math.abs(e.vx)*dt;
+  if (Math.abs(e.x-e.home)>132) e.vx = Math.sign(e.home-e.x)*84;
+  e.y = GROUND-99+9*Math.sin(e.walkCycle);
+  if (rectsOverlap(player,e)) hurtPlayer(e.x+52);
+  if (e.travel>=96) {
+    e.travel=0;
+    roses.push({x:e.x+38,y:GROUND-31,w:28,h:31,life:3.6});
+  }
+  if (Math.abs(player.x-e.x)>590) return;
+  e.shootTimer-=dt;
+  if(e.shootTimer<=0){
+    const x=e.x+52,y=e.y+25;
+    heartBombs.push({x,y,startX:x,startY:y,target:player.x+player.w/2+player.vx*.55,age:0});
+    e.shootTimer=2.2;
+    sfx("enemyShot");
+  }
+}
+
+function updateBattlefield(dt){
+  for(const rose of roses){
+    rose.life-=dt;
+    if(rose.life>0 && rectsOverlap(player,rose)) hurtPlayer(rose.x+14);
+  }
+  roses=roses.filter(r=>r.life>0);
+  for(const b of heartBombs){
+    b.age+=dt;
+    const t=Math.min(1,b.age/1.1);
+    b.x=b.startX+(b.target-b.startX)*t;
+    b.y=b.startY+(GROUND-12-b.startY)*t-550*t*(1-t);
+    if(t===1 || rectsOverlap(player,{x:b.x-13,y:b.y-12,w:26,h:24})){
+      const dx=Math.max(0,Math.abs(player.x+player.w/2-b.x)-player.w/2);
+      const dy=Math.max(0,Math.abs(player.y+player.h/2-b.y)-player.h/2);
+      if(Math.hypot(dx,dy)<68) hurtPlayer(b.x);
+      burst(b.x,b.y,"#ff398b",24,265);
+      b.exploded=true;
+    }
+  }
+  heartBombs=heartBombs.filter(b=>!b.exploded);
 }
 
 function updateEnemies(dt) {
@@ -462,6 +521,7 @@ function updateEnemies(dt) {
     if (enemy.dead) continue;
     enemy.hurt = Math.max(0, enemy.hurt - dt);
     enemy.walkCycle += dt * Math.abs(enemy.vx) * .045;
+    if(enemy.type==="wither"){ patrolWither(enemy,dt); continue; }
     if (enemy.type === "drain") {
       const phase=(state.gameTime+enemy.phase)%6;
       // Bubble warning, rise, wait, sink, then hide; all timings are predictable.
@@ -550,6 +610,7 @@ function drawRoundedRect(x, y, w, h, radius) {
 }
 
 function drawBackground() {
+  if(state.level===4) return drawBattlefield();
   if(state.level===3){drawDrainBackground();return;}
   const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
   sky.addColorStop(0, state.level === 2 ? "#2d287d" : "#65dff4");
@@ -630,13 +691,115 @@ function drawDrainHole(enemy) {
   ctx.restore();
 }
 
+function drawBattlefield(){
+  ctx.save();
+  const sky=ctx.createLinearGradient(0,0,0,GROUND);
+  sky.addColorStop(0,"#533b78");sky.addColorStop(.57,"#ef796b");sky.addColorStop(1,"#ffce75");
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="#ffe699";
+  ctx.beginPath();ctx.arc(690,193,78,0,Math.PI*2);ctx.fill();
+  // Ruined fortifications and smoke behind the front line.
+  for(let i=0;i<8;i++){
+    const x=i*175-(state.cameraX*.22%175)-150, y=263+42*Math.sin(i*7+x*.001);
+    ctx.fillStyle="#58385044";
+    for(let j=0;j<7;j++){
+      ctx.beginPath();ctx.arc(x+30+j*8+Math.sin(state.gameTime+j)*6,y-j*18,10+j*4,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle="#774455";
+    ctx.fillRect(x,y,94,200);
+    for(let j=0;j<4;j++)ctx.fillRect(x+24*j,y-17,17,20);
+    ctx.fillStyle="#ffb563";
+    for(let j=0;j<3;j++)ctx.fillRect(x+16+j*24,y+22,8,22);
+  }
+  ctx.fillStyle="#48334b";ctx.fillRect(0,360,W,78);
+  for(let i=0;i<8;i++){
+    const x=i*176-(state.cameraX*.6%176);
+    ctx.save();ctx.translate(x,378);
+    ctx.fillStyle="#30273c";
+    for(const angle of [-.7,.7]){
+      ctx.save();ctx.rotate(angle);ctx.fillRect(-7,-60,14,120);ctx.restore();
+    }
+    if(i%2===0){
+      ctx.fillRect(46,-137,5,156);
+      ctx.fillStyle="#af3053";
+      ctx.beginPath();ctx.moveTo(51,-135);ctx.lineTo(115,-125);ctx.lineTo(93,-110);ctx.lineTo(117,-92);ctx.lineTo(51,-99);ctx.fill();
+    }
+    ctx.restore();
+  }
+  for(let row=0;row<2;row++)for(let i=-1;i<18;i++){
+    const x=i*64+row*32-(state.cameraX*.86%64);
+    ctx.fillStyle=row?"#926044":"#b88050";ctx.strokeStyle="#593d40";ctx.lineWidth=3;
+    drawRoundedRect(x,394+row*22,63,23,10);ctx.fill();ctx.stroke();
+  }
+  ctx.fillStyle="#563840";ctx.fillRect(0,GROUND,W,H-GROUND);
+  ctx.fillStyle="#e4a563";ctx.fillRect(0,GROUND,W,9);
+  for(let i=0;i<85;i++){
+    ctx.fillStyle=i%2?"#845143":"#39253a";
+    ctx.fillRect((i*137-state.cameraX%1050+1050)%1050-50,455+i*37%80,13+i%25,6);
+  }
+  ctx.restore();
+}
+
+function drawWither(e){
+  ctx.save();ctx.translate(Math.round(e.x+52),Math.round(e.y));
+  if(e.hurt>0)ctx.globalAlpha=.55;
+  function block(x,y,w,h,color){
+    ctx.fillStyle="#511439";ctx.fillRect(x-2,y-2,w+4,h+4);
+    ctx.fillStyle=color;ctx.fillRect(x,y,w,h);
+    ctx.fillStyle="#ff78cf";ctx.fillRect(x,y,w,3);
+  }
+  block(-7,36,14,49,"#ac126f");
+  block(-42,31,84,12,"#c31788");
+  for(let i=0;i<3;i++)block(-21+i*3,49+i*11,42-i*6,6,"#dc2997");
+  for(const side of [-1,1,0]){
+    ctx.save();ctx.translate(side*37,side?10+Math.sin(e.walkCycle+side)*3:0);
+    if(side)ctx.scale(.75,.75);
+    block(-19,0,38,37,side?"#e21a94":"#bc0879");
+    ctx.fillStyle="#ffb0de";
+    ctx.fillRect(-15,8,10,10);ctx.fillRect(5,8,10,10);
+    ctx.fillRect(-14,22,5,5);ctx.fillRect(9,22,5,5);ctx.fillRect(-9,27,18,5);
+    ctx.fillStyle="#321535";ctx.fillRect(-15,8,5,5);ctx.fillRect(10,13,5,5);
+    ctx.restore();
+  }
+  ctx.fillStyle="#401638";ctx.fillRect(-25,-14,50,7);
+  ctx.fillStyle="#ff80bc";ctx.fillRect(-24,-13,12*e.hp,5);
+  ctx.restore();
+}
+
+function drawBattleHazards(){
+  ctx.save();
+  for(const r of roses){
+    ctx.globalAlpha=Math.min(1,r.life*2);
+    ctx.fillStyle="#184739";ctx.fillRect(r.x+12,r.y+12,5,20);
+    ctx.fillRect(r.x+5,r.y+21,18,5);
+    ctx.fillStyle="#960747";ctx.fillRect(r.x+3,r.y,22,18);
+    ctx.fillStyle="#ff629c";ctx.fillRect(r.x,r.y+4,9,9);ctx.fillRect(r.x+19,r.y+4,9,9);
+    ctx.fillStyle="#ffb9d8";ctx.fillRect(r.x+9,r.y+2,10,7);
+    ctx.fillStyle="#fff";ctx.fillRect(r.x+3,r.y+17,4,6);ctx.fillRect(r.x+21,r.y+17,4,6);
+  }
+  ctx.globalAlpha=1;
+  for(const b of heartBombs){
+    ctx.fillStyle="#ff166866";ctx.fillRect(b.target-68,GROUND-6,136,9);
+    ctx.strokeStyle="#fff4bd";ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(b.target,GROUND,68,Math.PI,2*Math.PI);ctx.stroke();
+    ctx.save();ctx.translate(b.x,b.y);
+    ctx.fillStyle="#fd2267";ctx.strokeStyle="#5d153d";
+    ctx.beginPath();ctx.moveTo(0,14);
+    ctx.bezierCurveTo(-32,-6,-9,-22,0,-9);
+    ctx.bezierCurveTo(9,-22,32,-6,0,14);ctx.fill();ctx.stroke();
+    ctx.fillStyle="white";ctx.fillRect(-10,-8,5,5);ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawWorld() {
   ctx.save();
   ctx.translate(-state.cameraX, 0);
 
   if(state.level===3){for(const enemy of enemies)if(enemy.type==="drain")drawDrainHole(enemy);}
-  else for (let x = 350; x < WORLD_END; x += 480) drawLamp(x);
+  else if(state.level!==4) for (let x = 350; x < WORLD_END; x += 480) drawLamp(x);
   for (const o of obstacles) drawObstacle(o);
+  if(state.level===4) drawBattleHazards();
   for (const pickup of pickups) if (!pickup.taken) drawPickup(pickup);
   if (weaponPickup && !weaponPickup.taken) drawSuperBlasterPickup(weaponPickup);
   for (const enemy of enemies) if (!enemy.dead) drawEnemy(enemy);
@@ -810,6 +973,7 @@ function drawPlayer() {
 }
 
 function drawEnemy(e) {
+  if(e.type==="wither") return drawWither(e);
   const bob = e.type==="drain"?0:Math.sin(e.walkCycle * 2) * 2;
   ctx.save();
   if(e.type==="drain"){if(e.exposure<=.01){ctx.restore();return;}ctx.beginPath();ctx.rect(e.x-10,0,e.w+20,GROUND);ctx.clip();}
@@ -886,7 +1050,7 @@ function drawFinish() {
   ctx.fillStyle = "#fff";
   ctx.font = "900 16px Nunito, sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(state.level < 3 ? `LEVEL ${state.level+1}` : "SILLY CITY", x + 60, GROUND - 194);
+  ctx.fillText(state.level < 4 ? `LEVEL ${state.level+1}` : "SILLY CITY", x + 60, GROUND - 194);
   ctx.fillStyle = "#ffd84d";
   ctx.beginPath(); ctx.arc(x + 77, GROUND - 73, 7, 0, Math.PI * 2); ctx.fill();
 }
@@ -969,6 +1133,8 @@ window.__sillyBillies = {
   state,
   get player() { return player; },
   get enemies() { return enemies; },
+  get roses() { return roses; },
+  get heartBombs() { return heartBombs; },
   get lasers() { return lasers; },
   get weaponPickup() { return weaponPickup; },
   loadLevel,

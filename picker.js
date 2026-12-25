@@ -221,7 +221,7 @@ const gameLibrary = [
     preview: "assets/game-previews/silly-billies.png",
     theme: "#5b39d1",
     accent: "#ffd84d",
-    summary: "Run through Silly City, take on Robot Ruckus, then enter Level 3: Under the Drain! Watch for bubbles before underwater monsters pop out of holes, dodge swooping bats and zap waterproof robots. Collect the Super Silly Blaster in Level 2 and carry it into the drain. Arrows move and jump; F/J fires lasers.",
+    summary: "Run through Silly City, take on Robot Ruckus and escape Under the Drain. Carry the Super Silly Blaster into Level 4, Rosebomb Battlefield! Fight Pink Withers, dodge heart bombs and jump over thorny roses and spikes. Use arrows to move and jump. F or J fires lasers.",
   },
   {
     folder: "snake-clash",

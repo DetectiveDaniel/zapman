@@ -29,7 +29,35 @@ for(let i=0;i<12000&&q.state.mode==='playing';i++){
  const nearby=q.enemies.some(e=>!e.dead&&e.x-q.player.x<180&&e.x+e.w>q.player.x);
  if((obstacle||nearby)&&q.player.grounded)q.jump();q.fire();q.update(1/120);
 }
-assert.equal(q.state.mode,'won','The drain can be completed with normal controls and health.');
-assert.equal(q.state.level,3);q.draw();assert(node('#messageTitle').textContent.includes('THREE'));
+assert.equal(q.state.mode,'between','The drain leads to the battlefield.');
+assert.equal(q.state.level,3);q.draw();assert(node('#messageTitle').textContent.includes('ROSEBOMB'));
+q.player.superBlaster=true;
+q.handleStartButton();
+assert.equal(q.state.level,4);assert(q.player.superBlaster);
+assert(q.enemies.every(e=>e.type==='wither'&&e.x>700));
+assert(q.obstacles.every(o=>o.type==='spikes'));
+q.player.hearts=10;
+q.player.x=700;tick(.6);q.draw();
+assert.equal(q.heartBombs.length,1);
+const bomb=q.heartBombs[0];
+assert(bomb.y<bomb.startY);
+tick(1.1);assert(bomb.exploded);assert.equal(q.player.hearts,9);
+assert(q.roses.length>0);q.draw();
+q.enemies.forEach(e=>e.dead=true);
+tick(1.3);
+q.player.x=q.roses[0].x;q.update(.01);assert.equal(q.player.hearts,8);
+q.player.x=140;tick(3);assert.equal(q.roses.length,0);
+q.player.x=q.obstacles[0].x;q.update(.01);assert.equal(q.player.hearts,7);
+q.startGame();q.loadLevel(4);
+assert.equal(q.heartBombs.length,0);assert(!q.player.superBlaster);
+events.get('window:keydown')({code:'ArrowRight',repeat:false,preventDefault(){}});
+for(let i=0;i<6000&&q.state.mode==='playing';i++){
+  if(q.obstacles.some(o=>o.x-q.player.x<125&&o.x+o.w>q.player.x)&&q.player.grounded)q.jump();
+  q.fire();q.update(1/120);
+}
+assert(q.enemies.some(e=>e.dead));
+assert.equal(q.state.mode,'won','Battlefield is beatable with the normal blaster');
+q.draw();assert(node('#messageTitle').textContent.includes('FOUR'));
 q.startGame();assert.equal(q.state.level,1);assert.equal(q.player.hearts,10);assert(!q.player.superBlaster);
-console.log('Passed three-level progression, safe drain spawns, blaster carry-over, hidden/emerging monster collisions, shooting, flying bats, robot lasers, a normal winning drain run, rendering and restart.');
+assert.equal(q.heartBombs.length+q.roses.length,0);
+console.log('Passed four-level progression, drain and battlefield runs, heart bombs, rose damage, spikes, rendering and restart.');
