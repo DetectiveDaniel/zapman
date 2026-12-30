@@ -273,6 +273,67 @@ const secondMapRegions = [
   },
 ];
 
+const lightCrowns = [
+  { name: "Light Crown 1", x: 1450, y: 795 },
+  { name: "Light Crown 2", x: 1890, y: 1240 },
+  { name: "Light Crown 3", x: 2080, y: 655 },
+];
+const starRocket = { x: 1970, y: 340 };
+const crownRegions = [
+  {
+    name: "Desert", fill: "#f6cd81", text: [270, 225],
+    points: [[0,0],[850,0],[675,290],[650,390],[460,525],[200,640],[0,700]],
+    start: [80,100], friends: [["Maya",680,95],["Bob",410,480],["Clara",85,570]],
+    enemies: [["spikes",190,400],["pit",430,155],["spikes",550,315],["pit",305,515],["spikes",295,80]],
+    hint: "Dodge the spiky cacti. Holes swallow you whole!",
+  },
+  {
+    name: "Girlhattan", fill: "#f5a9be", text: [300, 1040],
+    points: [[0,700],[200,640],[460,525],[605,865],[870,1170],[950,1500],[0,1500]],
+    start: [110,770], friends: [["Toby",430,685],["Nora",120,1390],["Alex",795,1350]],
+    enemies: [["girl",410,910],["girl",225,1210],["girl",635,1250],["girl",470,1430]],
+    hint: "Keep running! The angry girls are after you.",
+  },
+  {
+    name: "Thee Mountain", fill: "#b1bdcf", text: [910,590], hearts: 2,
+    points: [[460,525],[650,390],[675,290],[850,0],[1020,165],[1070,330],[1230,410],[1320,640],[1260,850],[1130,1020],[870,1170],[605,865]],
+    start: [920,1050], friends: [["Daniel",620,570],["Amy",865,180],["Max",1210,755]],
+    enemies: [["goat",770,805],["goat",1050,690],["goat",870,395],["goat",1130,480]],
+    hint: "Dodge sideways when a goat lines up a ram. Two hits and you're out!",
+  },
+  {
+    name: "Greenland", fill: "#91d99f", text: [1440,205],
+    points: [[850,0],[2010,0],[1780,360],[1630,430],[1560,570],[1320,640],[1230,410],[1070,330],[1020,165]],
+    start: [1380,525], friends: [["Rose",1110,110],["Jack",1840,110],["Leila",1560,420]],
+    enemies: [], hint: "A quiet clearing. Find your friends among the pines.",
+  },
+  {
+    name: "Police", fill: "#89b5df", text: [1260,1260],
+    points: [[870,1170],[1130,1020],[1260,850],[1450,1110],[1650,1220],[1840,1500],[950,1500]],
+    start: [970,1200], friends: [["Leon",1260,970],["Sam",1080,1400],["Mary",1650,1390]],
+    enemies: [["tank",1320,1120],["tank",1530,1380]],
+    hint: "Tanks follow you. Sidestep their red cannonballs!",
+  },
+  {
+    name: "The Land of Kings", fill: "#ffdf89", text: [1810,895],
+    points: [[2010,0],[2200,0],[2200,1500],[1840,1500],[1650,1220],[1450,1110],[1260,850],[1320,640],[1560,570],[1630,430],[1780,360]],
+    start: [1510,1000], friends: [], enemies: [], crowns: true,
+    hint: "Collect all 3 Light Crowns, then board the rocket to Zoobloob 48!",
+  },
+];
+const crownMap = {
+  name: "Map 3 - Light Crowns", background: "#193147", regions: crownRegions,
+  order: crownRegions.map(region => region.name),
+  landmarks: [
+    ...crownRegions.flatMap(region => region.enemies.map(([type,x,y]) => ({type,x,y,size:92}))),
+    ...lightCrowns.map(c => ({...c,type:"crown",size:108})),
+    {...starRocket,type:"rocket",size:148},
+    ...[[140,875],[540,1160],[330,1340]].map(([x,y]) => ({x,y,type:"city",size:100})),
+    ...[[735,450],[925,245],[910,930]].map(([x,y]) => ({x,y,type:"peak",size:128})),
+    ...[[1180,220],[1260,90],[1420,415],[1640,310],[1740,130]].map(([x,y]) => ({x,y,type:"pine",size:70})),
+  ],
+};
+
 const adventureMaps = [
   {
     name: "Baskerville Map",
@@ -302,6 +363,7 @@ const adventureMaps = [
       { type: "hole", x: 1180, y: 1375, size: 58 },
     ],
   },
+  crownMap,
 ];
 
 const regionMissions = {
@@ -632,6 +694,8 @@ function activeTargetNames() {
   if (!selectedRegion) {
     return [];
   }
+  if (selectedRegion.crowns) return lightCrowns.map(c => c.name);
+  if (selectedRegion.friends) return selectedRegion.friends.map(([name]) => name);
   return regionMissions[selectedRegion.name] || targetNames;
 }
 
@@ -705,6 +769,12 @@ function makeHazard(type, region, index = 0) {
 function setupMissionObjects(region) {
   hazards = [];
   pickups = [];
+
+  if (region.enemies) {
+    hazards = region.enemies.map(([type,x,y],i) => ({type,x,y,timer:0,cooldown:50+i*24,bullets:[],rush:0}));
+    if (region.crowns) pickups = lightCrowns.map(c => ({...c,found:false}));
+    return;
+  }
 
   if (region.name === "Forest") {
     hazards = [makeHazard("sniper", region, 0), makeHazard("sniper", region, 1)];
@@ -854,6 +924,7 @@ function createMazePeople() {
 }
 
 function createScenery() {
+  if (activeMap() === crownMap) return crownMap.landmarks.filter(item => ["pine","city","peak"].includes(item.type));
   const mapTypes = currentMapIndex === 1
     ? ["tree", "pine", "rock", "cheese", "bolt", "hole"]
     : ["tree", "pine", "rock", "cactus", "snowdrift", "ruin", "lava-rock"];
@@ -871,6 +942,7 @@ function createScenery() {
 
 function startLevel(index = currentMapIndex) {
   screen = "map";
+  nextLevel.textContent = "Next Level";
   currentMapIndex = clamp(index, 0, adventureMaps.length - 1);
   currentLevelIndex = currentMapIndex;
   gameStarted = false;
@@ -884,7 +956,7 @@ function startLevel(index = currentMapIndex) {
   camera = { x: 0, y: 0 };
   gameWon = false;
   flashTimer = 0;
-  hearts = 5;
+  hearts = selectedRegion?.hearts ?? 5;
   damageCooldown = 0;
   snowDrainTimer = 0;
   mazeMode = false;
@@ -905,6 +977,14 @@ function startLevel(index = currentMapIndex) {
   renderList();
   updateHearts();
   showMessage("Click an unlocked place on the map to start its mission.", 999999);
+}
+
+function openCrownMap() {
+  unlockedRegionIndex = 0;
+  completedRegions.clear();
+  perspectiveIndex = 0;
+  startLevel(adventureMaps.indexOf(crownMap));
+  showMessage("Map 3 · Start in the Desert. Find the three Light Crowns to reach Zoobloob 48!", 5000);
 }
 
 function beginAdventure() {
@@ -933,7 +1013,7 @@ function startMission(region) {
   startHideAudio();
   playHideSound("mission");
   const levelTargets = activeTargetNames();
-  const start = randomPointInRegion(region);
+  const start = region.start ? { x: region.start[0], y: region.start[1] } : randomPointInRegion(region);
   player = {
     x: start.x,
     y: start.y,
@@ -951,7 +1031,9 @@ function startMission(region) {
 
   setupMissionObjects(region);
   mazePeople = region.name === "The Ruins" ? createMazePeople() : [];
-  people = region.name === "The Ruins"
+  people = region.friends
+    ? region.friends.map(([name,x,y],i) => ({...makePerson(name,true,i,region),x,y}))
+    : region.name === "The Ruins"
     ? decoyNames.slice(0, 5).map((name, personIndex) => makePerson(name, false, personIndex, region))
     : [
         ...levelTargets.map((name, personIndex) => makePerson(name, true, personIndex, region)),
@@ -959,7 +1041,7 @@ function startMission(region) {
       ];
   gameWon = false;
   flashTimer = 0;
-  hearts = 5;
+  hearts = selectedRegion?.hearts ?? 5;
   damageCooldown = 0;
   snowDrainTimer = 0;
   mazeMode = false;
@@ -979,15 +1061,19 @@ function startMission(region) {
   renderList();
   updateCamera();
   showMessage(
-    region.name === "The Ruins"
+    region.hint ?? (region.name === "The Ruins"
       ? "Find all three magic keys, enter the question mark, then find Grayson and Daniel A in the maze."
-      : `${region.name} mission started. Find ${levelTargets.join(", ")}.`,
+      : `${region.name} mission started. Find ${levelTargets.join(", ")}.`),
     4200,
   );
   updateHearts();
 }
 
 function resetGame() {
+  if (activeMap() === crownMap && selectedRegion?.crowns && gameWon) {
+    openCrownMap();
+    return;
+  }
   startLevel(currentLevelIndex);
 }
 
@@ -1008,8 +1094,14 @@ function continueAdventure() {
   }
 
   if (currentMapIndex === 1 && selectedRegion.name === "Scarve City") {
-    showMessage("All new levels are complete!", 999999);
-    nextLevel.disabled = true;
+    openCrownMap();
+    return;
+  }
+
+  if (selectedRegion.crowns) {
+    startLevel(0);
+    screen = "menu";
+    message.classList.add("is-hidden");
     return;
   }
 
@@ -1092,7 +1184,7 @@ function completeMission(text) {
   }
 
   if (currentMapIndex === 1 && selectedRegion.name === "Scarve City") {
-    showMessage(`${text} Tim completed the different map!`, 999999);
+    showMessage(`${text} Press Next Level for Map 3!`, 999999);
     return;
   }
 
@@ -1100,7 +1192,8 @@ function completeMission(text) {
 }
 
 function damagePlayer(amount, text) {
-  if (!gameStarted || gameWon || superPower || cheatsEnabled || damageCooldown > 0) {
+  // Keep the maze's Zap and Slash attacks, but restore the challenge on Map 3.
+  if (!gameStarted || gameWon || (superPower && activeMap() !== crownMap) || cheatsEnabled || damageCooldown > 0) {
     return;
   }
 
@@ -1134,7 +1227,7 @@ function reviveFromHeaven() {
   heavenMode = false;
   heavenPlace = "clouds";
   gameWon = false;
-  hearts = 5;
+  hearts = selectedRegion?.hearts ?? 5;
   player.x = missionStart.x;
   player.y = missionStart.y;
   player.fpOffset = 0;
@@ -1155,7 +1248,7 @@ function leaveHeaven() {
   heavenMode = false;
   heavenPlace = "clouds";
   gameWon = false;
-  hearts = 5;
+  hearts = selectedRegion?.hearts ?? 5;
   player.x = missionStart.x;
   player.y = missionStart.y;
   player.fpOffset = 0;
@@ -1369,6 +1462,62 @@ function updateFollowers() {
   });
 }
 
+function updateCrownEnemy(enemy) {
+  const d = Math.max(1, distance(player, enemy));
+  const dx = (player.x - enemy.x) / d;
+  const dy = (player.y - enemy.y) / d;
+  function move(speed) {
+    enemy.x += dx * speed;
+    enemy.y += dy * speed;
+  }
+
+  switch (enemy.type) {
+    case "spikes":
+      if (d < 36) damagePlayer(1, "Ouch! Cactus spikes!");
+      break;
+    case "pit":
+      if (d < 32) damagePlayer(5, "You fell into a desert hole!");
+      break;
+    case "girl":
+      if (d > 25) move(2.15);
+      if (d < 34) damagePlayer(1, "An angry girl caught you!");
+      break;
+    case "goat":
+      if (enemy.rush > 0) {
+        enemy.x = clamp(enemy.x + enemy.vx * 10, 24, world.width - 24);
+        enemy.y = clamp(enemy.y + enemy.vy * 10, 24, world.height - 24);
+        enemy.rush--;
+        if (distance(enemy, player) < 40) {
+          damagePlayer(1, "Rammed! Watch for the next red line.");
+          enemy.rush = 0;
+        }
+      } else if (enemy.cooldown > 0) {
+        enemy.cooldown--;
+        if (d > 180) move(1.25);
+      } else if (enemy.windup) {
+        if (--enemy.windup === 0) {
+          enemy.rush = 36;
+          enemy.cooldown = 95;
+        }
+      } else if (d < 330) {
+        enemy.vx = dx || (dy ? 0 : 1);
+        enemy.vy = dy;
+        enemy.windup = 30;
+      } else move(1.45);
+      break;
+    case "tank":
+      enemy.angle = Math.atan2(dy, dx);
+      if (d > 150) move(1.2);
+      if (--enemy.cooldown <= 0 && d < 620) {
+        enemy.bullets.push({x:enemy.x, y:enemy.y, vx:dx*5.6, vy:dy*5.6});
+        enemy.cooldown = 90;
+      }
+      updateProjectiles(enemy.bullets, 1, "A red cannonball hit you!");
+      if (d < 42) damagePlayer(1, "Stay clear of the tank tracks!");
+      break;
+  }
+}
+
 function updateHazards() {
   if (!gameStarted || gameWon || mazeMode || !selectedRegion) {
     return;
@@ -1395,6 +1544,11 @@ function updateHazards() {
   }
 
   for (const hazard of hazards) {
+    if (activeMap() === crownMap) {
+      updateCrownEnemy(hazard);
+      if (heavenMode) return;
+      continue;
+    }
     if (hazard.type === "storm") {
       hazard.x += hazard.vx;
       hazard.y += hazard.vy;
@@ -1529,12 +1683,14 @@ function updateHazards() {
   updateAiCompanions();
 }
 
+const enemyTypes = ["sniper", "human", "dragon", "bear", "golfer", "girl", "goat", "tank"];
+
 function updateAiCompanions() {
   if (aiCompanions <= 0 || !hazards.length) {
     return;
   }
 
-  const harmful = hazards.filter((hazard) => ["sniper", "human", "dragon", "bear", "golfer"].includes(hazard.type));
+  const harmful = hazards.filter((hazard) => enemyTypes.includes(hazard.type));
   if (!harmful.length) {
     return;
   }
@@ -1555,7 +1711,7 @@ function useZap() {
   }
 
   const target = hazards
-    .filter((hazard) => ["sniper", "human", "dragon", "bear", "golfer"].includes(hazard.type))
+    .filter((hazard) => enemyTypes.includes(hazard.type))
     .sort((a, b) => distance(player, a) - distance(player, b))[0];
 
   if (!target || distance(player, target) > 520) {
@@ -1576,7 +1732,7 @@ function useSlash() {
 
   let hit = false;
   for (let i = hazards.length - 1; i >= 0; i -= 1) {
-    if (["sniper", "human", "dragon", "bear", "golfer"].includes(hazards[i].type) && distance(player, hazards[i]) < 150) {
+    if (enemyTypes.includes(hazards[i].type) && distance(player, hazards[i]) < 150) {
       hazards.splice(i, 1);
       hit = true;
     }
@@ -1642,9 +1798,28 @@ function checkFound() {
   for (const pickup of pickups) {
     if (!pickup.found && distance(player, pickup) < 48) {
       pickup.found = true;
+      playHideSound("found");
       renderList();
       showMessage(`${pickup.name} collected.`, 1200);
     }
+  }
+
+  if (selectedRegion.crowns) {
+    const remaining = pickups.filter(c => !c.found).length;
+    if (!remaining && !keysReadyAnnounced) {
+      keysReadyAnnounced = true;
+      showMessage("All three Light Crowns! Head northeast to the rocket.", 4000);
+    }
+    if (distance(player, starRocket) < 62) {
+      if (remaining) {
+        showMessage("Rocket locked! Light Crowns missing: " + remaining, 900);
+      } else {
+        completeMission("Liftoff! Welcome to the galaxy of Zoobloob 48!");
+        message.classList.add("is-hidden");
+        nextLevel.textContent = "Main Menu";
+      }
+    }
+    return;
   }
 
   if (pickups.length > 0 && pickups.every((pickup) => pickup.found) && !keysReadyAnnounced) {
@@ -1697,8 +1872,126 @@ function drawGround() {
   }
 }
 
+const crownPalette = {
+  X:"#172036", w:"#fff9e8", b:"#67dffc", B:"#316794", y:"#ffdf49", o:"#dc862b",
+  r:"#ef3559", p:"#ff91b2", h:"#763d38", s:"#ffcf9a", g:"#56bf68", G:"#236950",
+  a:"#9aa4ba", A:"#525677", k:"#22162c",
+};
+const crownSprites = {
+  spikes: [
+    ".....prp.....","....XGGGX....","..w.XgGgX....",".X..XgwgX.Xw.",
+    "XgX.XgGgXXgX.","XgX.XgGgXggXw","XgXXXgwggGGX.","XgggggGgXXX..",
+    ".XXXGgGgX.w..","...wXgwgX....","....XgGgX....","...XXXXXXX...",
+  ],
+  pit: [
+    "...ooooooo...","..oAAAAAAAo..",".oAkkkkkkkAo.","oAkkXXXXXkkAo",
+    "oXkkkkkkkkkXo","oXkkkkkkkkkXo",".oXkkkkkkkXo.","..oXXXXXXXo..","...ooooooo...",
+  ],
+  girl: [
+    "XrX.XXXXX.XrX","XhXXhhhhhXXhX","XhXhhhhhhhXhX",".XXhssshshXX.",
+    "..XsXsssXsX..","..XssXsXssX..","..XsssXsssX..","...XXXXXXX...",
+    "..XspprppsX..","..XXprrrpXX..","...XpppppX...","..XXXXXXXXX..","...XX...XX...",
+  ],
+  goat: [
+    ".......X..X..",".......a..a..","......XXaXaX.","X....XwwwwwXX",
+    ".XXXXXXwXwwX.","XwwwwwwwwwaaX","XwwwwwwaXXhhX","XawwwwaaX.XX.",
+    ".XXXXXXX..a..",".XaX.XaX.....",".XX..XX......",
+  ],
+  tank: [
+    ".XXXXXXXXXXX.","XaaAaAaAaAaaX","XXXXXXXXXXXXX",".XgggggggggX.",
+    ".XggXXXXXggX.",".XgXggGggXgX.",".XgXgGyGgXgX.",".XgXGGGGGXgX.",
+    ".XGGXXXXXGGX.","XXXXXXXXXXXXX","XaaAaAaAaAaaX",".XXXXXXXXXXX.",
+  ],
+  crown: [
+    "......X......","X....XyX....X","XyX.XywyX.XyX","XwyXyyyyyXywX",
+    ".XyyyyyyyyyX.",".XybyyryybyX.",".XoooooooooX.",".XyyyyyyyyyX.","..XXXXXXXXX..",
+  ],
+  rocket: [
+    "......X......",".....XrX.....","....XrrrX....","....XrrrX....","...XwwwwwX...",
+    "...XwXXXwX...","...XXwbBXX...","...XXbbBXX...","...XwXXXaX...","..XrwwwwarX..",
+    ".XrrwwwwarrX.",".XrXXXXXXXrX.",".XX.AAAAA.XX.","....XoooX....",".....oyo.....","......y......",
+  ],
+  peak: [
+    "......X......",".....XwX.....","....XwwwX....","...XwwwwwX...","...XawawwX...",
+    "..XaaAAAwAX..","..XaaAAAAAX..",".XaaAAAAAAAX.","XaaaAAAAAAAAX","XXXXXXXXXXXXX",
+  ],
+  city: [
+    "....XXXXX....","....XpppX....","....XbXbX....",".XXXXpppX....",".XwwXbXbXXXX.",
+    ".XbbXpppXyyX.",".XwwXbXbXbbX.",".XbbXpppXyyX.",".XwwXAXAXbbX.",".XXXXXXXXXXX.",
+  ],
+};
+
+function drawCrownSprite(type, x, y, scale) {
+  const sprite = crownSprites[type];
+  const left = Math.round(x - sprite[0].length * scale / 2);
+  const top = Math.round(y - sprite.length * scale / 2);
+  sprite.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      if (row[i] === ".") continue;
+      ctx.fillStyle = crownPalette[row[i]];
+      ctx.fillRect(left + i*scale, top + j*scale, scale, scale);
+    }
+  });
+}
+
+function drawCrownEnemy(enemy, x, y) {
+  if (enemy.windup) {
+    ctx.save();
+    ctx.strokeStyle = "#bc2442";
+    ctx.lineWidth = 5;
+    ctx.setLineDash([10,8]);
+    ctx.beginPath();
+    ctx.moveTo(x,y);
+    ctx.lineTo(x+enemy.vx*360, y+enemy.vy*360);
+    ctx.stroke();
+    ctx.restore();
+    drawPixelText("!", x, y-38, 30, "#bc2442");
+  }
+  ctx.save();
+  ctx.translate(Math.round(x),Math.round(y));
+  if (enemy.type === "goat" && (enemy.rush || enemy.windup ? enemy.vx < 0 : player.x < enemy.x)) ctx.scale(-1,1);
+  drawCrownSprite(enemy.type, 0, 0, enemy.type === "girl" ? 4 : 5);
+  if (enemy.type === "tank") {
+    ctx.rotate(enemy.angle || 0);
+    ctx.fillStyle = "#172036";
+    ctx.fillRect(0,-7,48,14);
+    ctx.fillStyle = enemy.cooldown < 24 ? "#ff2644" : "#61b978";
+    ctx.fillRect(0,-3,45,6);
+  }
+  ctx.restore();
+  for (const ball of enemy.bullets) {
+    const bx = ball.x-camera.x, by = ball.y-camera.y;
+    drawPixelCircle(bx,by,12,"#660d29");
+    drawPixelCircle(bx,by,9,"#f51836");
+    ctx.fillStyle = "#ffbc93";
+    ctx.fillRect(bx-4,by-4,4,4);
+  }
+}
+
+function drawZoobloob() {
+  const t = performance.now()/1000;
+  ctx.fillStyle = "#110e32";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  for (let i=0; i<150; i++) {
+    ctx.fillStyle = i%3 ? "#8bb5ef" : "#fffadc";
+    ctx.fillRect(i*347%1024, (i*83+t*(35+i%4*24))%640, 3, 3);
+  }
+  drawPixelCircle(160,390,95,"#6e52b4");
+  drawPixelCircle(145,375,75,"#af80dc");
+  drawPixelCircle(820,240,52,"#32c0d9");
+  drawCrownSprite("rocket",512,330+Math.sin(t*3)*8,12);
+  lightCrowns.forEach((c,i) => drawCrownSprite("crown",418+i*94,165,5));
+  drawPixelText("WELCOME TO THE GALAXY OF",512,36,22,"#b7dafa");
+  drawPixelText("ZOOBLOOB 48",512,88,62,"#fff29a");
+  drawPixelText("3 LIGHT CROWNS   *   MAP 3 COMPLETE",512,505,29,"#fff9e8");
+}
+
 function drawSceneryItem(item, x, y) {
   const s = item.size;
+  if (crownSprites[item.type]) {
+    drawCrownSprite(item.type, x, y, Math.round(s/13));
+    return;
+  }
   ctx.lineWidth = 4;
   ctx.strokeStyle = "#172033";
 
@@ -2039,6 +2332,10 @@ function drawHazards() {
     const x = hazard.x - camera.x;
     const y = hazard.y - camera.y;
 
+    if (activeMap() === crownMap) {
+      drawCrownEnemy(hazard, x, y);
+      continue;
+    }
     if (hazard.type === "sniper") {
       drawSniper(x, y);
       ctx.fillStyle = "#f4e07a";
@@ -2163,6 +2460,11 @@ function drawPickups() {
     }
     const x = pickup.x - camera.x;
     const y = pickup.y - camera.y;
+    if (selectedRegion.crowns) {
+      drawCrownSprite("crown", x, y + Math.sin(performance.now()/240)*4, 4);
+      drawPixelText(pickup.name, x, y - 34, 15);
+      continue;
+    }
     drawMagicKey(x, y);
     ctx.font = "800 13px \"Courier New\", monospace";
     ctx.textAlign = "center";
@@ -2318,6 +2620,12 @@ function drawMiniMap() {
   ctx.strokeStyle = "#f7d66b";
   ctx.strokeRect(x, y, mapWidth, mapHeight);
 
+  if (selectedRegion.crowns) {
+    for (const crown of pickups) {
+      if (!crown.found) drawCrownSprite("crown", x+crown.x*scale, y+crown.y*scale, 1);
+    }
+    drawCrownSprite("rocket", x+starRocket.x*scale, y+starRocket.y*scale, 1);
+  }
   ctx.fillStyle = "#71c7ff";
   ctx.beginPath();
   ctx.arc(x + player.x * scale, y + player.y * scale, 4, 0, Math.PI * 2);
@@ -2368,7 +2676,7 @@ function drawSelectionMap() {
     if (done) {
       drawPixelText("DONE", region.text[0], region.text[1] + 82, 38, "#256d36");
     }
-    drawPixelText(region.name, region.text[0], region.text[1], region.name.length > 11 ? 72 : 82);
+    drawPixelText(region.name, region.text[0], region.text[1], activeMap() === crownMap ? 57 : region.name.length > 11 ? 72 : 82);
   }
 
   for (const item of activeMapLandmarks()) {
@@ -2404,6 +2712,7 @@ function drawMainMenu() {
   drawMenuButton(362, 285, 300, 62, "MULTIPLAYER");
   drawMenuButton(362, 365, 300, 62, "SETTINGS");
   drawMenuButton(362, 445, 300, 62, "HOW TO PLAY");
+  drawMenuButton(362, 525, 300, 62, "PLAY MAP 3");
 }
 
 function drawSetupAvatar(x, y, shirt, index) {
@@ -3086,6 +3395,11 @@ function draw() {
     return;
   }
 
+  if (gameWon && selectedRegion?.crowns) {
+    drawZoobloob();
+    return;
+  }
+
   if (!gameStarted) {
     drawSelectionMap();
     return;
@@ -3105,6 +3419,12 @@ function draw() {
   ctx.scale(activePerspective().zoom, activePerspective().zoom);
   drawGround();
   drawScenery();
+  if (selectedRegion.crowns) {
+    const x = starRocket.x - camera.x;
+    const y = starRocket.y - camera.y;
+    drawCrownSprite("rocket", x, y, 6);
+    drawPixelText(keysReadyAnnounced ? "BOARD NOW" : "LOCKED", x, y + 65, 19);
+  }
   drawPickups();
   drawHazards();
   drawSuperPowerEffects();
@@ -3202,6 +3522,10 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault();
     if (!gameStarted) {
       showMessage("Choose a place on the map before changing perspective.", 1200);
+      return;
+    }
+    if (activeMap() === crownMap) {
+      showMessage("Map 3 uses overhead view to show incoming attacks.", 1500);
       return;
     }
     perspectiveIndex = (perspectiveIndex + 1) % perspectives.length;
@@ -3310,6 +3634,11 @@ function handleMenuClick(event) {
   const point = canvasPointFromEvent(event);
 
   if (screen === "menu") {
+    if (pointInRect(point, 362, 525, 300, 62)) {
+      multiplayerEnabled = false;
+      openCrownMap();
+      return;
+    }
     if (pointInRect(point, 362, 205, 300, 62)) {
       multiplayerEnabled = false;
       multiplayerPlayerCount = 1;
