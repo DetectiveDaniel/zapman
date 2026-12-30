@@ -25,6 +25,80 @@ function mansion() {
   return env;
 }
 
+test("Level 5 opens the Grand Hall, Jim uses all five powers and can be defeated", () => {
+  vm.runInContext(`
+    let awards = 0;
+    globalThis.ZapmanWallet = { award: () => awards++ };
+    startGame(5);
+    agents = [];
+    player.x = 2250;
+    player.y = 1560;
+    checkExit();
+    assert.equal(level,6);
+    assert.equal(awards,1);
+    assert.equal(agents[0],jim);
+    draw();
+    assert.ok(draws.some(([img]) => img.src === "assets/jim-slattery-boss.png"));
+    const powers = new Set();
+    const shots = new Set();
+    let copies = 0, ring = 0;
+    for (let i=0; i<900; i++) {
+      player.invuln = 2;
+      update(1/60);
+      if (jim.time>=0) powers.add(bossMoves[jim.move].id);
+      for (const p of projectiles) shots.add(p.kind);
+      copies = Math.max(copies,agents.filter(a=>a.clone).length);
+      ring = Math.max(ring,jim.ring);
+      if (jim.ring) assert.equal(agents.length,1);
+      if (i%12===0) {
+        for (cameraIndex=0;cameraIndex<cameraModes.length;cameraIndex++) draw();
+      }
+    }
+    assert.equal(powers.size,5);
+    assert.equal(copies,3);
+    assert.ok(ring>260 && ring<=arena.h/2);
+    assert.ok(shots.has("energy") && shots.has("bolt") && shots.has("fist"));
+    player.invuln=0;
+    hurtPlayer(100);
+    assert.equal(running,false);
+    startGame(level);
+    assert.equal(jim.hp,jim.maxHp);
+    assert.equal(agents.length,1);
+    chooseHero(1);
+    events.keydown({key:"g"});
+    for (let i=0; i<1200 && running; i++) {
+      player.angle = Math.atan2(jim.y-player.y,jim.x-player.x);
+      update(1/60);
+    }
+    assert.equal(running,false);
+    assert.equal(awards,2);
+    assert.equal(jim,null);
+    assert.equal(level,1);
+    assert.match(statusEl.textContent,/Victory/);
+    startGame(5);
+    skipLevel();
+    assert.ok(jim);
+    skipLevel();
+    assert.equal(awards,2);
+    assert.equal(jim,null);
+  `,mansion());
+});
+
+test("Each stolen special can hurt the player after its warning", () => {
+  vm.runInContext(`
+    for (let i=0; i<bossMoves.length; i++) {
+      startGame(6);
+      jim.move=i;
+      jim.x=player.x+210;
+      jim.time=-.4;
+      for(let frame=0;frame<20;frame++) update(1/60);
+      assert.equal(player.health,100);
+      for(let frame=0;frame<90 && player.health===100;frame++) update(1/60);
+      assert.ok(player.health<100,bossMoves[i].id);
+    }
+  `,mansion());
+});
+
 test("Ninja Matisse stretches, chains two shocks and recharges", () => {
   const env = mansion();
   vm.runInContext(`

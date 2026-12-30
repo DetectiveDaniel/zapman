@@ -28,6 +28,7 @@ const heroes = [
 ];
 
 const agentCrop = { x: 500, y: 38, w: 390, h: 762 };
+const bossCrop = { x: 465, y: 0, w: 540, h: 470 };
 
 const cameraModes = [
   "First Person",
@@ -83,6 +84,17 @@ const furnitureColliders = [
   ...chairs.map(chair => ({ x: chair.x, y: chair.y, w: chair.w, h: chair.h }))
 ];
 
+const finalLevel = 6;
+const arena = rooms.find(room => room.name === "Grand Hall");
+const bossMoves = [
+  { id:"daniel", duration: .53, hint:"Sidestep the dash" },
+  { id:"matisse", duration: 1.1, hint:"Move across his aim" },
+  { id:"wj", duration: .55, hint:"Jump the bullets" },
+  { id:"rose", duration: 2.6, hint:"Dodge the copies" },
+  { id:"henry", duration: 1.6, hint:"Jump the ring" }
+];
+let jim = null;
+
 let heroIndex = 0;
 let cameraIndex = 2;
 let running = false;
@@ -134,6 +146,8 @@ function loadImages() {
   }
   images.agent = new Image();
   images.agent.src = "assets/jim-slattery-agent.png";
+  images.boss = new Image();
+  images.boss.src = "assets/jim-slattery-boss.png";
 }
 
 function buildRoster() {
@@ -162,9 +176,15 @@ function startGame(nextLevel = 1) {
   running = true;
   overlay.style.display = "none";
   resetPlayer();
+  jim = null;
   spawnAgents();
   projectiles = [];
   particles = [];
+  if (jim) {
+    say("The REAL Jim Slattery! Watch his power bar and dodge.");
+    updateHud();
+    return;
+  }
   say(`Level ${level}: clear the mansion wing.`);
   if (cameraModes[cameraIndex] === "First Person") say("Click the game to lock the mouse, then look where you want to go.");
 }
@@ -187,6 +207,15 @@ function resetPlayer() {
 }
 
 function spawnAgents() {
+  if (level === finalLevel) {
+    Object.assign(player, { x: 1030, y: 1000 });
+    jim = {
+      x: 1510, y: 1000, r: 41, hp: 48, maxHp: 48, boss: true,
+      angle: Math.PI, move: 0, time: -1.5, armor: 0, ring: 0, fire: 0
+    };
+    agents = [jim];
+    return;
+  }
   const count = 5 + level * 3;
   agents = [];
   for (let i = 0; i < count; i++) {
@@ -262,6 +291,11 @@ function update(dt) {
 }
 
 function moveThing(thing, dx, dy) {
+  if (jim) {
+    thing.x = clamp(thing.x+dx, arena.x+thing.r, arena.x+arena.w-thing.r);
+    thing.y = clamp(thing.y+dy, arena.y+thing.r, arena.y+arena.h-thing.r);
+    return;
+  }
   const ox = thing.x;
   const oy = thing.y;
   thing.x = clamp(thing.x + dx, 80, W - 80);
@@ -283,12 +317,68 @@ function blocked(thing) {
 }
 
 function getFloorZ(thing) {
+  if (jim) return 0;
   const onTable = obstacles.some(table => circleRect(thing.x, thing.y, Math.max(4, thing.r * .45), table.x, table.y, table.w, table.h));
   return onTable && thing.z >= TABLE_TOP_Z - 18 ? TABLE_TOP_Z : 0;
 }
 
+function updateJim(dt) {
+  const j = jim;
+  j.armor = Math.max(0,j.armor-dt);
+  const move = bossMoves[j.move];
+  const aim = Math.atan2(player.y-j.y,player.x-j.x);
+  const distance = Math.hypot(player.x-j.x,player.y-j.y);
+  const first = j.time < 0;
+  j.time += dt;
+  if (j.time < 0) {
+    if (j.time < -.45) {
+      j.angle = aim;
+      const speed = distance > 200 ? 155 : -75;
+      moveThing(j, Math.cos(aim)*speed*dt, Math.sin(aim)*speed*dt);
+    }
+    return;
+  }
+  if (first) {
+    agents = [j]; // Jim's copies disappear when he attacks again.
+    j.fire = 0;
+    j.ring = 0;
+  }
+  j.fire -= dt;
+  if (move.id === "daniel") {
+    moveThing(j, Math.cos(j.angle)*900*dt, Math.sin(j.angle)*900*dt);
+    if (j.fire <= 0) {
+      shoot(j.x,j.y,aim,520,"enemy","#ffbb34",1,13,"energy");
+      burst(j.x,j.y,"#ff8a22",8);
+      j.fire += .18;
+    }
+    if (distance < 60) hurtPlayer(12);
+  } else if (move.id === "matisse" && j.fire <= 0) {
+    j.angle += clamp(Math.sin(aim-j.angle),-.13,.13);
+    shoot(j.x,j.y,j.angle,830,"enemy","#56eaff",1,17,"fist");
+    j.fire += 1/12;
+  } else if (move.id === "wj" && first) {
+    for (let i=0;i<36;i++) shoot(j.x,j.y,j.angle+i*TAU/36,340,"enemy","#ff573c");
+  } else if (move.id === "rose" && first) {
+    for (const side of [-1,0,1]) {
+      const copy = { x:j.x,y:j.y,r:20,hp:2,stun:0,angle:aim,clone:true,kick:0 };
+      moveThing(copy,Math.cos(aim+side*1.7)*95,Math.sin(aim+side*1.7)*95);
+      agents.push(copy);
+    }
+  } else if (move.id === "henry") {
+    j.ring = Math.min(arena.h/2,j.time*190);
+    if (Math.abs(distance-j.ring)<16) hurtPlayer(15);
+  }
+  if (j.time >= move.duration) {
+    j.move = (j.move+1)%bossMoves.length;
+    j.time = -1.3;
+    j.ring = 0;
+  }
+}
+
 function updateAgents(dt) {
+  if (jim && jim.hp > 0) updateJim(dt);
   for (const agent of agents) {
+    if (agent.boss) continue;
     agent.stun = Math.max(0, agent.stun - dt);
     agent.reload = Math.max(0, agent.reload - dt);
     const dx = player.x - agent.x;
@@ -297,6 +387,15 @@ function updateAgents(dt) {
     agent.angle = Math.atan2(dy, dx);
 
     if (agent.stun <= 0) {
+      if (agent.clone) {
+        agent.kick = Math.max(0,agent.kick-dt);
+        if (dist > 50) moveThing(agent, dx/dist*175*dt, dy/dist*175*dt);
+        else if (!agent.kick) {
+          agent.kick = .65;
+          hurtPlayer(9);
+        }
+        continue;
+      }
       const chaseSpeed = agent.weapon === "knife" ? 145 + level * 8 : 105 + level * 6;
       if (dist > 95 || agent.weapon === "gun") {
         moveThing(agent, (dx / dist) * chaseSpeed * dt, (dy / dist) * chaseSpeed * dt);
@@ -330,7 +429,10 @@ function updateProjectiles(dt) {
       p.life = 0;
       burst(p.x, p.y, "#9bd1ff", 9);
     }
-    if (furnitureColliders.some(o => circleRect(p.x, p.y, p.r, o.x, o.y, o.w, o.h))) p.life = 0;
+    if (jim) {
+      if (p.x<arena.x || p.x>arena.x+arena.w || p.y<arena.y || p.y>arena.y+arena.h) p.life=0;
+      if (p.kind==="fist" && p.life < 2.4-380/830) p.life=0;
+    } else if (furnitureColliders.some(o => circleRect(p.x, p.y, p.r, o.x, o.y, o.w, o.h))) p.life = 0;
   }
   projectiles = projectiles.filter(p => p.life > 0 && p.x > 0 && p.y > 0 && p.x < W && p.y < H);
 }
@@ -346,16 +448,16 @@ function updateParticles(dt) {
 }
 
 function hurtPlayer(amount) {
-  if (player.invuln > 0 || player.z > 50) return;
+  if (!running || player.invuln > 0 || player.z > 50) return;
   player.health -= amount;
   player.invuln = 1.15;
   shake = 8;
-  say("An agent landed a hit!");
+  say(jim ? "Jim landed a hit!" : "An agent landed a hit!");
   if (player.health <= 0) {
     running = false;
     overlay.style.display = "block";
     startButton.textContent = `Retry Level ${level}`;
-    say("The agents took over the mansion. Try again.");
+    say(jim ? "Jim won this round. Retry the duel!" : "The agents took over the mansion. Try again.");
   }
 }
 
@@ -364,7 +466,9 @@ function skipLevel() {
     startGame(level);
     return;
   }
-  if (level >= 5) {
+  if (level >= finalLevel) {
+    jim = null;
+    agents = [];
     running = false;
     overlay.style.display = "block";
     startButton.textContent = "Play Again";
@@ -378,11 +482,21 @@ function skipLevel() {
 }
 
 function damageAgent(agent, amount = 1) {
+  if (agent.boss) {
+    if (agent.armor > 0) return;
+    agent.armor = .24;
+    amount = Math.min(amount, 3);
+  }
   agent.hp -= amount;
   agent.stun = .35;
   if (agent.hp <= 0) {
     burst(agent.x, agent.y, "#84ef75", 18);
     agents = agents.filter(a => a !== agent);
+    if (agent.boss) {
+      agents = [];
+      projectiles = [];
+      return;
+    }
     if (agents.length === 0) say("The way out is open. Reach the gold exit rug.");
   }
 }
@@ -585,14 +699,16 @@ function shoot(x, y, angle, speed, owner, color, damage = 1, r = 8, kind = "bolt
 }
 
 function checkExit() {
-  if (agents.length > 0) return;
-  if (player.x > 2190 && player.y > 1500) {
+  if (!running || agents.length > 0) return;
+  if (jim || (player.x > 2190 && player.y > 1500)) {
     globalThis.ZapmanWallet?.award();
-    if (level >= 5) {
+    if (jim) {
+      jim = null;
+      resetSpecials();
       running = false;
       overlay.style.display = "block";
       startButton.textContent = "Play Again";
-      say("Victory! The mansion is safe through all five levels.");
+      say("Victory! You defeated the REAL Jim Slattery and cleared all six levels!");
       level = 1;
     } else {
       startGame(level + 1);
@@ -613,9 +729,91 @@ function draw() {
   else drawMap();
 
   ctx.restore();
+  if (jim && running) drawBossBar(mode === "First Person");
+}
+
+function drawBossBar(firstPerson) {
+  const move = bossMoves[jim.move];
+  const color = heroes.find(h => h.id === move.id).color;
+  ctx.save();
+  ctx.translate(canvas.width/2,canvas.height-(firstPerson ? 156 : 98));
+  ctx.fillStyle = "#130e20ef";
+  ctx.fillRect(-310,0,620,88);
+  ctx.textAlign = "center";
+  ctx.font = "bold 21px Trebuchet MS";
+  ctx.fillStyle = "#ffe2a4";
+  ctx.fillText("THE REAL JIM SLATTERY   •   "+jim.hp+" / "+jim.maxHp,0,24);
+  ctx.fillStyle = "#5c2841";
+  ctx.fillRect(-292,33,584,12);
+  ctx.fillStyle = "#ff3960";
+  ctx.fillRect(-292,33,584*jim.hp/jim.maxHp,12);
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 18px Trebuchet MS";
+  ctx.fillText((jim.time < 0 ? "Incoming! " : "") + specials[move.id]+"  ·  "+move.hint,0,68);
+  ctx.fillStyle = color;
+  ctx.fillRect(-310,82,620*(jim.time<0 ? Math.max(0,1+jim.time/1.3) : 1-jim.time/move.duration),6);
+  ctx.restore();
+}
+
+function drawDuelFloor() {
+  ctx.save();
+  ctx.fillStyle = "#22172d";
+  ctx.fillRect(arena.x,arena.y,arena.w,arena.h);
+  ctx.strokeStyle = "#f2b650";
+  ctx.lineWidth = 5;
+  ctx.strokeRect(arena.x,arena.y,arena.w,arena.h);
+  ctx.beginPath();
+  ctx.rect(arena.x,arena.y,arena.w,arena.h);
+  ctx.clip();
+  ctx.strokeStyle = "#593348";
+  for (const radius of [110,135,240]) {
+    ctx.beginPath();
+    ctx.arc(arena.x+arena.w/2,arena.y+arena.h/2,radius,0,TAU);
+    ctx.stroke();
+  }
+  if (jim.time < 0 && ["daniel","matisse"].includes(bossMoves[jim.move].id)) {
+    ctx.strokeStyle = "#ff7857";
+    ctx.setLineDash([16,10]);
+    ctx.beginPath();
+    ctx.moveTo(jim.x,jim.y);
+    ctx.lineTo(jim.x+Math.cos(jim.angle)*480,jim.y+Math.sin(jim.angle)*480);
+    ctx.stroke();
+  }
+  if (jim.ring) {
+    ctx.strokeStyle = "#96fdff";
+    ctx.shadowColor = "#2795ff";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    for (let i=0;i<120;i++) {
+      const angle = i*TAU/120;
+      const r = jim.ring + (i%2 ? 4 : -4);
+      ctx.lineTo(jim.x+Math.cos(angle)*r,jim.y+Math.sin(angle)*r);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawJim(x,y,height) {
+  ctx.save();
+  ctx.shadowColor = jim.armor > .1 ? "#ffffff" : "#ff244e";
+  ctx.shadowBlur = 16;
+  drawBillboard(images.boss,x,y,height*1.15,height,bossCrop);
+  ctx.fillStyle = "#ffce59";
+  ctx.textAlign = "center";
+  ctx.font = "bold 18px Trebuchet MS";
+  ctx.fillText("★ JIM ★",x,y-height*.52);
+  ctx.restore();
 }
 
 function drawWorldView(scale, cx, cy, showPlayer) {
+  if (jim) {
+    scale = .8;
+    cx = arena.x + arena.w/2;
+    cy = arena.y + arena.h/2 - 26;
+  }
   const ox = canvas.width / 2 - cx * scale;
   const oy = canvas.height / 2 - cy * scale;
   ctx.setTransform(scale, 0, 0, scale, ox, oy);
@@ -638,6 +836,16 @@ function drawFirstPerson() {
   drawHandAndPower();
   drawCrosshair();
   drawHotbar();
+  if (jim) {
+    ctx.save();
+    ctx.translate(22,canvas.height-146);
+    ctx.scale(.23,.23);
+    ctx.translate(-arena.x,-arena.y);
+    drawDuelFloor();
+    dot(jim.x,jim.y,"#ff3254",48);
+    dot(player.x,player.y,"#ffffff",40);
+    ctx.restore();
+  }
 }
 
 function drawBlockyFirstPersonBackground() {
@@ -702,13 +910,43 @@ function drawForwardObjects() {
       const size = clamp(9000 / v.forward, 26, 210);
       const sx = canvas.width / 2 + (v.side / v.forward) * 650;
       const sy = canvas.height * .53 - size * .5;
-      if (v.o.type === "agent") drawBillboard(images.agent, sx, sy, size * 1.15, size * 1.45, agentCrop);
+      if (v.o.boss) drawJim(sx,Math.max(290,sy),clamp(size*2.3,124,330));
+      else if (v.o.clone) drawRoseCopy(v.o,sx,sy,size*1.4);
+      else if (v.o.type === "agent") drawBillboard(images.agent, sx, sy, size * 1.15, size * 1.45, agentCrop);
       else if (v.o.type === "copy") drawRoseCopy(v.o, sx, sy, size*1.4);
       else drawScreenProjectile(v.o, sx, sy, size * .35);
     });
 }
 
 function drawFirstPersonMansion() {
+  if (jim) {
+    const horizon = canvas.height*.53;
+    ctx.fillStyle = "#251831";
+    ctx.fillRect(0,0,canvas.width,horizon);
+    ctx.fillStyle = "#493045";
+    ctx.fillRect(0,horizon,canvas.width,canvas.height-horizon);
+    ctx.fillStyle = "#ecab42";
+    ctx.fillRect(0,horizon-6,canvas.width,6);
+    if (jim.ring) {
+      ctx.strokeStyle = "#83edff";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      let visible = false;
+      for (let i=0;i<=120;i++) {
+        const dx = jim.x + Math.cos(i*TAU/120)*jim.ring - player.x;
+        const dy = jim.y + Math.sin(i*TAU/120)*jim.ring - player.y;
+        const depth = dx*Math.cos(player.angle)+dy*Math.sin(player.angle);
+        if (depth < 20) { visible = false; continue; }
+        const x = canvas.width/2 + (dy*Math.cos(player.angle)-dx*Math.sin(player.angle))*650/depth;
+        const y = horizon + (8000+player.z*100)/depth;
+        if (visible) ctx.lineTo(x,y);
+        else ctx.moveTo(x,y);
+        visible = true;
+      }
+      ctx.stroke();
+    }
+    return;
+  }
   const features = [
     ...obstacles.map(o => ({
       type: "table",
@@ -814,11 +1052,11 @@ function drawRoseCopy(copy, x, y, height) {
   ctx.globalAlpha = .84;
   ctx.shadowColor = "#ff579c";
   ctx.shadowBlur = 15;
-  drawBillboard(images.rose, x, y, height, height, heroes[heroIndex].crop);
-  ctx.fillStyle = "#ff96c2";
+  drawBillboard(images.rose, x, y, height, height, heroes.find(h=>h.id==="rose").crop);
+  ctx.fillStyle = copy.clone ? "#ff3042" : "#ff96c2";
   ctx.textAlign = "center";
   ctx.font = "bold 18px sans-serif";
-  ctx.fillText("♥", x, y-height*.55);
+  ctx.fillText(copy.clone ? "JIM" : "♥", x, y-height*.55);
   if (copy.kick > .32) {
     ctx.strokeStyle = "#ffd1e6";
     ctx.lineWidth = 6;
@@ -1016,8 +1254,11 @@ function drawMansion(map = false) {
   ctx.fillRect(1690, 975, 130, 100);
   ctx.fillRect(960, 1280, 150, 120);
   ctx.fillRect(1640, 1450, 110, 90);
-  obstacles.forEach(drawTableTop);
-  chairs.forEach(drawChairTop);
+  if (jim) drawDuelFloor();
+  else {
+    obstacles.forEach(drawTableTop);
+    chairs.forEach(drawChairTop);
+  }
   ctx.fillStyle = agents.length === 0 ? "#f4b12f" : "#5f4931";
   ctx.fillRect(2210, 1520, 120, 90);
 }
@@ -1069,12 +1310,19 @@ function drawPlayer() {
 
 function drawAgent(agent) {
   drawShadow(agent.x, agent.y, agent.r);
+  if (agent.boss) return drawJim(agent.x,agent.y-42,160);
+  if (agent.clone) return drawRoseCopy(agent,agent.x,agent.y-45,116);
   drawBillboard(images.agent, agent.x, agent.y - 42, 108, 126, agentCrop);
   ctx.fillStyle = agent.weapon === "gun" ? "#9bd1ff" : "#e8e1c8";
   ctx.fillRect(agent.x + Math.cos(agent.angle) * 26 - 8, agent.y + Math.sin(agent.angle) * 26 - 46, 36, 8);
 }
 
 function drawProjectile(p) {
+  if (p.kind === "fist" && jim) {
+    drawBolt({x:jim.x,y:jim.y-44},{x:p.x,y:p.y-36},3);
+    dot(p.x,p.y-36,"#5542ce",32);
+    return;
+  }
   if (p.kind === "energy") {
     ctx.save();
     ctx.shadowColor = p.color;
@@ -1095,6 +1343,7 @@ function drawProjectile(p) {
 }
 
 function drawScreenProjectile(p, x, y, size) {
+  if (p.kind === "fist") drawBolt({x,y:y-size*2},{x,y},4);
   ctx.fillStyle = p.color;
   ctx.beginPath();
   ctx.arc(x, y, size, 0, TAU);
