@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 
-test("Ninja Matisse stretches, chains two shocks and recharges", () => {
+function mansion() {
   const noop = () => {};
   const draws = [];
   const ctx = new Proxy({
@@ -14,12 +14,19 @@ test("Ninja Matisse stretches, chains two shocks and recharges", () => {
     width: 1280, height: 720, style: {}, addEventListener: noop,
     append: noop, getContext: () => ctx,
   });
+  const events = {};
   const env = vm.createContext({
     document: { querySelector: element, createElement: element, addEventListener: noop },
-    window: element(), performance, requestAnimationFrame: noop, assert, draws,
+    window: { addEventListener: (name, fn) => events[name] = fn },
+    performance, requestAnimationFrame: noop, assert, draws, events,
     Image: class { complete = true; },
   });
   vm.runInContext(fs.readFileSync(require.resolve("../games/super-detective-64/game.js"), "utf8"), env);
+  return env;
+}
+
+test("Ninja Matisse stretches, chains two shocks and recharges", () => {
+  const env = mansion();
   vm.runInContext(`
     chooseHero(1);
     startGame();
@@ -53,4 +60,80 @@ test("Ninja Matisse stretches, chains two shocks and recharges", () => {
     chooseHero(0);
     assert.equal(punch,null);
   `,env);
+});
+
+test("All five hold-G specials, tap attacks and release controls", () => {
+  vm.runInContext(`
+    function press(key) { events.keydown({key}); }
+    function release(key) { events.keyup({key}); }
+    function frames(n) { for (let i=0; i<n; i++) update(1/60); }
+    function special(index) {
+      chooseHero(index);
+      startGame();
+      agents = [];
+      press("g");
+      frames(14);
+      assert.ok(hold.active);
+      for (let i=0; i<cameraModes.length; i++) { cameraIndex=i; draw(); }
+      cameraIndex=2;
+    }
+    special(0);
+    assert.equal(projectiles[0].kind,"energy");
+    const start = player.y;
+    press("s"); frames(5); release("s");
+    assert.ok(player.y-start > 70);
+    release("g");
+    assert.equal(hold,null);
+    special(1);
+    const dummy = {x:player.x+80,y:player.y,hp:100,stun:1,reload:1};
+    agents=[dummy];
+    frames(60);
+    assert.equal(dummy.hp,76);
+    release("g");
+    frames(10);
+    assert.equal(punch,null);
+    assert.equal(dummy.hp,76);
+    press("g"); release("g");
+    assert.equal(dummy.hp,74);
+    special(2);
+    assert.equal(projectiles.length,36);
+    assert.equal(new Set(projectiles.map(p=>p.angle)).size,36);
+    projectiles=[];
+    frames(90);
+    assert.equal(projectiles.length,0);
+    frames(6);
+    assert.equal(projectiles.length,36);
+    release("g");
+    special(3);
+    release("g");
+    assert.equal(roses.length,3);
+    agents=[{...dummy,x:player.x+120,y:player.y,hp:20}];
+    frames(25);
+    assert.ok(agents[0].hp<20);
+    assert.equal(projectiles.length,0);
+    press("f");
+    assert.equal(roses.length,0);
+    special(3);
+    release("g");
+    press("g"); release("g");
+    assert.equal(roses.length,0);
+    assert.equal(projectiles[0].kind,"heart");
+    special(4);
+    const inside = {...dummy,x:player.x+100,y:player.y,hp:10,stun:10};
+    const outside = {...inside,x:player.x-180};
+    agents=[inside,outside];
+    const initial = hold.whip.radius;
+    frames(150);
+    assert.ok(hold.whip.radius>initial);
+    assert.equal(hold.whip.radius,rooms[0].h/2);
+    assert.equal(inside.hp,7);
+    assert.equal(outside.hp,10);
+    events.blur();
+    assert.equal(hold,null);
+    special(3);
+    press("1");
+    release("g");
+    assert.equal(roses.length,0);
+    assert.equal(player.cooldown,0);
+  `,mansion());
 });

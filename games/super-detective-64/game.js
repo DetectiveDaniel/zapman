@@ -110,6 +110,22 @@ let agents = [];
 let projectiles = [];
 let particles = [];
 let punch = null;
+const specials = {
+  matisse: "Lightning Gum Gum Gatling",
+  daniel: "Missile Speed",
+  wj: "Mega Pirate Machine Gun",
+  rose: "Kiss of Life To the Full",
+  henry: "Shock Whip"
+};
+let hold = null;
+let roses = [];
+let pirateRecharge = 0;
+
+function resetSpecials() {
+  punch = null;
+  hold = null;
+  roses = [];
+}
 
 function loadImages() {
   for (const hero of heroes) {
@@ -126,14 +142,14 @@ function buildRoster() {
     const card = document.createElement("button");
     card.type = "button";
     card.className = `hero-card${index === heroIndex ? " active" : ""}`;
-    card.innerHTML = `<img src="assets/${hero.asset}" alt=""><strong>${index + 1}. ${hero.name}</strong><span>${hero.power}</span>`;
+    card.innerHTML = `<img src="assets/${hero.asset}" alt=""><strong>${index + 1}. ${hero.name}</strong><span>Hold G · ${specials[hero.id]}</span>`;
     card.addEventListener("click", () => chooseHero(index));
     rosterEl.append(card);
   });
 }
 
 function chooseHero(index) {
-  punch = null;
+  if (heroIndex !== index) resetSpecials();
   heroIndex = index;
   player.cooldown = 0;
   buildRoster();
@@ -154,7 +170,8 @@ function startGame(nextLevel = 1) {
 }
 
 function resetPlayer() {
-  punch = null;
+  resetSpecials();
+  pirateRecharge = 0;
   Object.assign(player, {
     x: 290,
     y: 300,
@@ -199,10 +216,14 @@ function update(dt) {
   player.cooldown = Math.max(0, player.cooldown - dt);
   player.invuln = Math.max(0, player.invuln - dt);
   player.kick = Math.max(0, player.kick - dt);
+  pirateRecharge = Math.max(0, pirateRecharge - dt);
+  updateSpecial(dt);
+  updateRoses(dt);
 
   const hero = heroes[heroIndex];
   let speed = hero.id === "daniel" && (keys.has("Shift") || keys.has("shift")) ? 380 : 230;
   if (hero.id === "daniel" && player.cooldown > 0) speed = 520;
+  if (hero.id === "daniel" && hold?.active) speed = 950;
 
   const forward = Number(keys.has("s") || keys.has("ArrowDown")) - Number(keys.has("w") || keys.has("ArrowUp"));
   const strafe = Number(keys.has("d") || keys.has("ArrowRight")) - Number(keys.has("a") || keys.has("ArrowLeft"));
@@ -368,6 +389,7 @@ function damageAgent(agent, amount = 1) {
 
 function kick() {
   if (!running || player.kick > 0) return;
+  roses = [];
   player.kick = .38;
   const range = 72;
   let hit = false;
@@ -382,6 +404,80 @@ function kick() {
   say(hit ? "Kick connected." : "Kick missed.");
 }
 
+function updateSpecial(dt) {
+  if (!hold) return;
+  hold.time += dt;
+  if (hold.time < .22) return;
+  const id = heroes[heroIndex].id;
+  if (!hold.active) {
+    hold.active = true;
+    say(specials[id]);
+    if (id === "rose") {
+      roses = [-1, 0, 1].map((side, i) => ({
+        x: player.x, y: player.y, r: 15, side, kick: 0, index: i
+      }));
+    }
+    if (id === "henry") {
+      const room = rooms.find(r => player.x >= r.x && player.x <= r.x+r.w &&
+        player.y >= r.y && player.y <= r.y+r.h);
+      hold.whip = {
+        x: player.x, y: player.y, room, radius: 0, hit: new Set(),
+        limit: room ? Math.min(room.w, room.h)/2 : 160
+      };
+    }
+  }
+  hold.timer -= dt;
+  if (id === "matisse" && hold.timer <= 0) {
+    hold.timer += 1/12;
+    lightningGumGum(true);
+  }
+  if (id === "daniel" && hold.timer <= 0) {
+    hold.timer += .36;
+    shoot(player.x, player.y, player.angle, 1250, "hero", "#ffbe35", 1, 13, "energy");
+    burst(player.x, player.y, "#ff932b", 7);
+  }
+  if (id === "wj" && pirateRecharge < 1e-9) {
+    for (let i=0; i<36; i++) {
+      shoot(player.x, player.y, player.angle + i*TAU/36, 760, "hero", "#ff6035", 1, 7);
+    }
+    pirateRecharge = 1.6;
+  }
+  if (hold.whip) {
+    const w = hold.whip;
+    w.radius = Math.min(w.limit, w.radius + 180*dt);
+    for (const a of agents) {
+      if (w.hit.has(a) || Math.hypot(a.x-w.x, a.y-w.y) > w.radius) continue;
+      const r = w.room;
+      if (r && (a.x<r.x || a.x>r.x+r.w || a.y<r.y || a.y>r.y+r.h)) continue;
+      w.hit.add(a);
+      damageAgent(a, 3);
+      burst(a.x,a.y,"#86faff",12);
+    }
+  }
+}
+
+function updateRoses(dt) {
+  for (const copy of roses) {
+    copy.kick = Math.max(0, copy.kick-dt);
+    const distance = a => Math.hypot(a.x-copy.x, a.y-copy.y);
+    const targets = [...agents].sort((a,b) => distance(a)-distance(b));
+    if (!targets.length) continue;
+    const target = targets[copy.index % targets.length];
+    const d = distance(target);
+    if (d > 54) {
+      const angle = Math.atan2(target.y-copy.y,target.x-copy.x) + copy.side*Math.min(.45,d/800);
+      // Summoned spirits can pass through furniture to reach their target.
+      copy.x += Math.cos(angle)*dt*290;
+      copy.y += Math.sin(angle)*dt*290;
+    } else if (!copy.kick) {
+      copy.kick = .55;
+      copy.angle = Math.atan2(target.y-copy.y,target.x-copy.x);
+      damageAgent(target,1);
+      burst(target.x,target.y,"#ff84ac",7);
+    }
+  }
+}
+
 function usePower() {
   if (!running) return;
   const hero = heroes[heroIndex];
@@ -390,6 +486,7 @@ function usePower() {
     return;
   }
   player.cooldown = hero.cooldown;
+  roses = [];
   if (hero.id === "daniel") {
     player.cooldown = hero.cooldown;
     say("Detective Daniel bursts into super speed.");
@@ -412,7 +509,7 @@ function usePower() {
   }
 }
 
-function lightningGumGum() {
+function lightningGumGum(gatling = false) {
   const dx = Math.cos(player.angle);
   const dy = Math.sin(player.angle);
   let reach = 380;
@@ -443,11 +540,13 @@ function lightningGumGum() {
     }
   }
   punch = {
-    life: .42,
+    life: gatling ? 1/12 : .42,
+    gatling,
+    side: gatling ? (hold.side *= -1) : 1,
     points: hits.length ? hits.map(({x,y}) => ({x,y}))
       : [{ x: player.x + dx * reach, y: player.y + dy * reach }]
   };
-  say(hits.length ? `Lightning Gum Gum! Hits: ${hits.length}` : "Lightning Gum Gum missed!");
+  if (!gatling) say(hits.length ? `Lightning Gum Gum! Hits: ${hits.length}` : "Lightning Gum Gum missed!");
   hits.forEach((agent, i) => {
     damageAgent(agent, i === 0 ? 2 : 1);
     agent.stun = .85;
@@ -521,6 +620,8 @@ function drawWorldView(scale, cx, cy, showPlayer) {
   const oy = canvas.height / 2 - cy * scale;
   ctx.setTransform(scale, 0, 0, scale, ox, oy);
   drawMansion();
+  drawWhip(false);
+  for (const copy of roses) drawRoseCopy(copy, copy.x, copy.y-45, 116);
   for (const p of projectiles) drawProjectile(p);
   for (const agent of agents) drawAgent(agent);
   if (showPlayer) drawPlayer();
@@ -532,6 +633,7 @@ function drawWorldView(scale, cx, cy, showPlayer) {
 function drawFirstPerson() {
   drawBlockyFirstPersonBackground();
   drawFirstPersonMansion();
+  drawWhip(true);
   drawForwardObjects();
   drawHandAndPower();
   drawCrosshair();
@@ -582,6 +684,7 @@ function drawSecondPerson() {
 
 function drawForwardObjects() {
   const visible = [
+    ...roses.map(copy => ({...copy, type:"copy"})),
     ...agents.map(a => ({ ...a, type: "agent" })),
     ...projectiles.map(p => ({ ...p, type: "projectile" }))
   ];
@@ -600,6 +703,7 @@ function drawForwardObjects() {
       const sx = canvas.width / 2 + (v.side / v.forward) * 650;
       const sy = canvas.height * .53 - size * .5;
       if (v.o.type === "agent") drawBillboard(images.agent, sx, sy, size * 1.15, size * 1.45, agentCrop);
+      else if (v.o.type === "copy") drawRoseCopy(v.o, sx, sy, size*1.4);
       else drawScreenProjectile(v.o, sx, sy, size * .35);
     });
 }
@@ -705,11 +809,74 @@ function drawBolt(a, b, width) {
   ctx.shadowBlur = 0;
 }
 
+function drawRoseCopy(copy, x, y, height) {
+  ctx.save();
+  ctx.globalAlpha = .84;
+  ctx.shadowColor = "#ff579c";
+  ctx.shadowBlur = 15;
+  drawBillboard(images.rose, x, y, height, height, heroes[heroIndex].crop);
+  ctx.fillStyle = "#ff96c2";
+  ctx.textAlign = "center";
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText("♥", x, y-height*.55);
+  if (copy.kick > .32) {
+    ctx.strokeStyle = "#ffd1e6";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(x,y+height*.25,height*.52,copy.angle-.85,copy.angle+.85);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawWhip(firstPerson) {
+  const w = hold?.whip;
+  if (!w) return;
+  ctx.save();
+  if (firstPerson) {
+    ctx.translate(canvas.width/2,canvas.height*.65);
+    ctx.scale(1.9,.65);
+  } else {
+    if (w.room) {
+      ctx.beginPath();
+      ctx.rect(w.room.x,w.room.y,w.room.w,w.room.h);
+      ctx.clip();
+    }
+    ctx.translate(w.x,w.y);
+  }
+  ctx.beginPath();
+  for (let i=0; i<96; i++) {
+    const angle = i*TAU/96 + hold.time;
+    const radius = w.radius*(1-Math.random()*.055);
+    ctx.lineTo(Math.cos(angle)*radius,Math.sin(angle)*radius);
+  }
+  ctx.closePath();
+  ctx.fillStyle = "rgba(34,177,255,.12)";
+  ctx.fill();
+  ctx.shadowColor = "#17ddff";
+  ctx.shadowBlur = 18;
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = "#168aff";
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#edffff";
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawGumGum(firstPerson) {
-  const stretch = punch ? Math.min(1, (.42-punch.life)*10, punch.life*7) : 0;
+  const life = punch?.gatling ? punch.life*12*.42 : punch?.life;
+  const stretch = punch ? Math.min(1, (.42-life)*10, life*7) : 0;
   const start = firstPerson ? {x:canvas.width-60, y:canvas.height+30}
     : {x:player.x, y:player.y-48-player.z};
   const rest = firstPerson ? {x:canvas.width-215, y:canvas.height-165} : start;
+  if (punch?.gatling) {
+    if (!firstPerson) start.x += punch.side*28;
+    else if (punch.side < 0) {
+      start.x = 60;
+      rest.x = 215;
+    }
+  }
   const points = punch ? punch.points.map(p => {
     if (!firstPerson) return {x:p.x, y:p.y-44};
     const dx = p.x-player.x, dy = p.y-player.y;
@@ -819,6 +986,8 @@ function drawMap() {
   const oy = (canvas.height - H * scale) / 2;
   ctx.setTransform(scale, 0, 0, scale, ox, oy);
   drawMansion(true);
+  drawWhip(false);
+  roses.forEach(copy => dot(copy.x,copy.y,"#ff84ac",24));
   agents.forEach(a => dot(a.x, a.y, a.weapon === "gun" ? "#6cc8ff" : "#9cff5a", 18));
   dot(player.x, player.y, heroes[heroIndex].color, 28);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -906,7 +1075,14 @@ function drawAgent(agent) {
 }
 
 function drawProjectile(p) {
-  if (p.kind === "heart") {
+  if (p.kind === "energy") {
+    ctx.save();
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 18;
+    dot(p.x,p.y,p.color,p.r*2);
+    dot(p.x,p.y,"#fffbe4",p.r);
+    ctx.restore();
+  } else if (p.kind === "heart") {
     ctx.fillStyle = p.color;
     ctx.beginPath();
     ctx.arc(p.x - 7, p.y - 5, p.r * .55, 0, TAU);
@@ -997,7 +1173,8 @@ function updateHud() {
   const health = clamp(Math.max(0, player.health), 0, 100);
   const hue = health * 1.2;
   heroNameEl.textContent = hero.name;
-  powerNameEl.textContent = hero.power;
+  powerNameEl.textContent = hold?.active ? specials[hero.id] : hero.power;
+  if (hero.id === "wj" && pirateRecharge > 0) powerNameEl.textContent = `360° reload · ${pirateRecharge.toFixed(1)}s`;
   levelTextEl.textContent = level;
   healthFillEl.style.width = `${health}%`;
   healthFillEl.style.backgroundColor = `hsl(${hue}, 72%, 48%)`;
@@ -1029,7 +1206,9 @@ window.addEventListener("keydown", event => {
     if (cameraModes[cameraIndex] === "First Person") say("Click the game to lock the mouse, then look where you want to go.");
   }
   if (key === "f") kick();
-  if (key === "g") usePower();
+  if (key === "g" && running && !event.repeat && !hold) {
+    hold = {time:0, timer:0, active:false, side:-1};
+  }
   if (key === "r") startGame(level);
   const n = Number(key);
   if (n >= 1 && n <= 5) chooseHero(n - 1);
@@ -1066,6 +1245,15 @@ canvas.addEventListener("mouseleave", () => {
 window.addEventListener("keyup", event => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   keys.delete(key);
+  if (key === "g" && hold) {
+    if (!hold.active) usePower();
+    hold = null;
+  }
+});
+
+window.addEventListener("blur", () => {
+  keys.clear();
+  hold = null;
 });
 
 startButton.addEventListener("click", () => startGame(level));

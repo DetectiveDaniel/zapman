@@ -10,7 +10,7 @@ Open `index.html` in a browser to play.
 - Mouse: look around in first person after clicking or hovering over the game
 - Space: jump
 - F: kick
-- G: character power
+- Tap G for a normal power or hold G for a special.
 - C: switch camera
 - 1-5: switch character
 - R: restart the level
@@ -19,3 +19,11 @@ Open `index.html` in a browser to play.
 Clear the Jim Slattery agents in each mansion level, then reach the gold exit rug.
 Press 2 to pick Ninja Matisse. Aim at an agent and press G for Lightning Gum Gum. His stretchy punch deals two damage and lightning jumps to up to two nearby agents, stunning them and dealing one damage each.
 Pirate WJ's pistol takes 4 seconds to recharge; the other hero powers recharge in 1 second.
+
+## Hold G specials
+
+- Daniel — Missile Speed boosts movement and launches energy balls as you steer.
+- Matisse — Lightning Gum Gum Gatling throws 12 alternating lightning punches a second.
+- WJ — Mega Pirate Machine Gun fires in every direction and reloads in 1.6 seconds.
+- Rose — Kiss of Life To the Full summons three copies that kick agents. They stay until Rose attacks or switches out.
+- Henry — Shock Whip expands from the casting spot up to one room wide. Each agent gets shocked once per cast.
