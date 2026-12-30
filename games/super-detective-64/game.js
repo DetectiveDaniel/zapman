@@ -21,7 +21,7 @@ const images = {};
 
 const heroes = [
   { id: "daniel", name: "Detective Daniel", power: "Fast run", asset: "detective-daniel.png", color: "#ff8a22", cooldown: 1, crop: { x: 465, y: 84, w: 520, h: 700 } },
-  { id: "matisse", name: "Ninja Matisse", power: "Stretchy arms", asset: "ninja-matisse.png", color: "#ffdc00", cooldown: 1, crop: { x: 350, y: 104, w: 710, h: 690 } },
+  { id: "matisse", name: "Ninja Matisse", power: "Lightning Gum Gum", asset: "ninja-matisse.png", color: "#00aff0", cooldown: 1, crop: { x: 558, y: 18, w: 380, h: 590 } },
   { id: "wj", name: "Pirate WJ", power: "Recharge pistol", asset: "pirate-wj.png", color: "#e9322b", cooldown: 4, crop: { x: 240, y: 24, w: 710, h: 780 } },
   { id: "rose", name: "Rose", power: "Kiss of death", asset: "rose.png", color: "#ff4c68", cooldown: 1, crop: { x: 386, y: 46, w: 674, h: 748 } },
   { id: "henry", name: "Henry", power: "Lightning sword", asset: "henry.png", color: "#1db7ff", cooldown: 1, crop: { x: 348, y: 6, w: 574, h: 706 } }
@@ -109,6 +109,7 @@ const player = {
 let agents = [];
 let projectiles = [];
 let particles = [];
+let punch = null;
 
 function loadImages() {
   for (const hero of heroes) {
@@ -132,6 +133,7 @@ function buildRoster() {
 }
 
 function chooseHero(index) {
+  punch = null;
   heroIndex = index;
   player.cooldown = 0;
   buildRoster();
@@ -152,6 +154,7 @@ function startGame(nextLevel = 1) {
 }
 
 function resetPlayer() {
+  punch = null;
   Object.assign(player, {
     x: 290,
     y: 300,
@@ -312,6 +315,7 @@ function updateProjectiles(dt) {
 }
 
 function updateParticles(dt) {
+  if (punch && (punch.life -= dt) <= 0) punch = null;
   for (const p of particles) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -392,7 +396,7 @@ function usePower() {
     burst(player.x, player.y, hero.color, 20);
   }
   if (hero.id === "matisse") {
-    lineStrike(280, 1, "#ffe04d", "Ninja Matisse stretches his arms.");
+    lightningGumGum();
   }
   if (hero.id === "wj") {
     shoot(player.x, player.y, player.angle, 760, "hero", "#ff4a34", 2);
@@ -406,6 +410,49 @@ function usePower() {
     lineStrike(150, 5, "#58d5ff", "Henry swings the lightning sword.");
     burst(player.x + Math.cos(player.angle) * 80, player.y + Math.sin(player.angle) * 80, "#58d5ff", 24);
   }
+}
+
+function lightningGumGum() {
+  const dx = Math.cos(player.angle);
+  const dy = Math.sin(player.angle);
+  let reach = 380;
+  let target;
+  for (const agent of agents) {
+    const x = agent.x - player.x;
+    const y = agent.y - player.y;
+    const forward = x * dx + y * dy;
+    if (forward > 0 && forward < reach && Math.abs(y * dx - x * dy) < 45) {
+      target = agent;
+      reach = forward;
+    }
+  }
+
+  const hits = [];
+  while (target && hits.length < 3) {
+    hits.push(target);
+    const lastHit = target;
+    target = null;
+    let nearest = 195;
+    for (const agent of agents) {
+      if (hits.includes(agent)) continue;
+      const distance = Math.hypot(agent.x - lastHit.x, agent.y - lastHit.y);
+      if (distance < nearest) {
+        nearest = distance;
+        target = agent;
+      }
+    }
+  }
+  punch = {
+    life: .42,
+    points: hits.length ? hits.map(({x,y}) => ({x,y}))
+      : [{ x: player.x + dx * reach, y: player.y + dy * reach }]
+  };
+  say(hits.length ? `Lightning Gum Gum! Hits: ${hits.length}` : "Lightning Gum Gum missed!");
+  hits.forEach((agent, i) => {
+    damageAgent(agent, i === 0 ? 2 : 1);
+    agent.stun = .85;
+    burst(agent.x, agent.y, "#7ffaff", 12);
+  });
 }
 
 function lineStrike(range, damage, color, text) {
@@ -477,6 +524,7 @@ function drawWorldView(scale, cx, cy, showPlayer) {
   for (const p of projectiles) drawProjectile(p);
   for (const agent of agents) drawAgent(agent);
   if (showPlayer) drawPlayer();
+  if (punch) drawGumGum(false);
   drawParticles();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
@@ -638,8 +686,89 @@ function drawFirstPersonMansion() {
     });
 }
 
+function drawBolt(a, b, width) {
+  ctx.beginPath();
+  ctx.moveTo(a.x,a.y);
+  for (let i = 1; i < 12; i++) {
+    const jitter = (i % 2 ? 1 : -1) * width * (1 + Math.random());
+    ctx.lineTo(a.x + (b.x-a.x)*i/12 + jitter, a.y + (b.y-a.y)*i/12 - jitter);
+  }
+  ctx.lineTo(b.x,b.y);
+  ctx.shadowColor = "#00dfff";
+  ctx.shadowBlur = 12;
+  ctx.strokeStyle = "#00cfff";
+  ctx.lineWidth = width * 2;
+  ctx.stroke();
+  ctx.strokeStyle = "#f1ffff";
+  ctx.lineWidth = width * .65;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+function drawGumGum(firstPerson) {
+  const stretch = punch ? Math.min(1, (.42-punch.life)*10, punch.life*7) : 0;
+  const start = firstPerson ? {x:canvas.width-60, y:canvas.height+30}
+    : {x:player.x, y:player.y-48-player.z};
+  const rest = firstPerson ? {x:canvas.width-215, y:canvas.height-165} : start;
+  const points = punch ? punch.points.map(p => {
+    if (!firstPerson) return {x:p.x, y:p.y-44};
+    const dx = p.x-player.x, dy = p.y-player.y;
+    const forward = Math.max(20, Math.cos(player.angle)*dx + Math.sin(player.angle)*dy);
+    const side = -Math.sin(player.angle)*dx + Math.cos(player.angle)*dy;
+    return {x:canvas.width/2 + 650*side/forward, y:canvas.height*.53-clamp(9000/forward,26,210)*.5};
+  }) : [rest];
+  const fist = {x:rest.x+(points[0].x-rest.x)*stretch, y:rest.y+(points[0].y-rest.y)*stretch};
+  const size = firstPerson ? 54-32*stretch : 14;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(start.x,start.y);
+  ctx.lineTo(fist.x,fist.y);
+  ctx.lineWidth = size*1.6;
+  ctx.strokeStyle = "#061735";
+  ctx.stroke();
+  ctx.lineWidth = size*1.3;
+  ctx.strokeStyle = "#00a4e5";
+  ctx.stroke();
+  if (punch) {
+    drawBolt(start,fist,firstPerson ? 8 : 4);
+    if (stretch === 1) {
+      for (let i=1; i<points.length; i++) drawBolt(points[i-1],points[i],5);
+    }
+  }
+  ctx.translate(fist.x,fist.y);
+  ctx.scale(size,size);
+  ctx.rotate(Math.atan2(fist.y-start.y,fist.x-start.x)+Math.PI/2);
+  ctx.strokeStyle = "#071635";
+  ctx.lineWidth = .14;
+  ctx.fillStyle = "#4147ca";
+  ctx.beginPath();
+  ctx.roundRect(-1,-.84,2,1.7,.38);
+  ctx.fill();
+  ctx.stroke();
+  for (let i=-1; i<=1; i++) {
+    ctx.beginPath();
+    ctx.roundRect(i*.62-.31,-1,.62,.65,.2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#a6ffff";
+  ctx.beginPath();
+  ctx.moveTo(-.1,-.28);
+  ctx.lineTo(-.46,.28);
+  ctx.lineTo(0,.28);
+  ctx.lineTo(-.14,.77);
+  ctx.lineTo(.47,.06);
+  ctx.lineTo(.1,.06);
+  ctx.lineTo(.32,-.28);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawHandAndPower() {
   const hero = heroes[heroIndex];
+  if (hero.id === "matisse") return drawGumGum(true);
   ctx.fillStyle = hero.color;
   ctx.strokeStyle = "#1b0f0b";
   ctx.lineWidth = 5;

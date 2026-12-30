@@ -158,6 +158,11 @@ h1 {
   background: #000;
 }
 
+.hero-card img[src$="ninja-matisse.png"] {
+  object-fit: cover;
+  background: radial-gradient(#318abd, #0a1638);
+}
+
 .hero-card strong,
 .hero-card span {
   display: block;
