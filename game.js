@@ -1,4 +1,5 @@
 const canvas = document.querySelector("#game");
+const singleMapEdition = window.location && new URLSearchParams(window.location.search).get("edition") === "original";
 const ctx = canvas.getContext("2d");
 const seekList = document.querySelector("#seekList");
 const foundCount = document.querySelector("#foundCount");
@@ -1070,6 +1071,10 @@ function startMission(region) {
 }
 
 function resetGame() {
+  if (singleMapEdition && selectedRegion && isRegionCompleted(selectedRegion) && selectedRegion.name === "The Ruins") {
+    beginAdventure();
+    return;
+  }
   if (activeMap() === crownMap && selectedRegion?.crowns && gameWon) {
     openCrownMap();
     return;
@@ -1084,6 +1089,10 @@ function continueAdventure() {
 
   if (currentMapIndex === 0 && selectedRegion.name === "The Ruins") {
     teleportTimer = 0;
+    if (singleMapEdition) {
+      beginAdventure();
+      return;
+    }
     currentMapIndex = 1;
     currentLevelIndex = 1;
     unlockedRegionIndex = 0;
@@ -1178,6 +1187,11 @@ function completeMission(text) {
   renderList();
 
   if (currentMapIndex === 0 && selectedRegion.name === "The Ruins") {
+    if (singleMapEdition) {
+      nextLevel.textContent = "Play Again";
+      showMessage("You found everyone in Baskerville! One map, seven missions complete!", 999999);
+      return;
+    }
     teleportTimer = 2600;
     showMessage(`${text} Tim is getting teleported to a different map!`, 999999);
     return;
@@ -2712,7 +2726,7 @@ function drawMainMenu() {
   drawMenuButton(362, 285, 300, 62, "MULTIPLAYER");
   drawMenuButton(362, 365, 300, 62, "SETTINGS");
   drawMenuButton(362, 445, 300, 62, "HOW TO PLAY");
-  drawMenuButton(362, 525, 300, 62, "PLAY MAP 3");
+  if (!singleMapEdition) drawMenuButton(362, 525, 300, 62, "PLAY MAP 3");
 }
 
 function drawSetupAvatar(x, y, shirt, index) {
@@ -3634,7 +3648,7 @@ function handleMenuClick(event) {
   const point = canvasPointFromEvent(event);
 
   if (screen === "menu") {
-    if (pointInRect(point, 362, 525, 300, 62)) {
+    if (!singleMapEdition && pointInRect(point, 362, 525, 300, 62)) {
       multiplayerEnabled = false;
       openCrownMap();
       return;

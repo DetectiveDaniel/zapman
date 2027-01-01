@@ -10,13 +10,77 @@
     <link rel="stylesheet" href="front-menu.css?v=weekly">
     <link rel="stylesheet" href="settings-layout.css">
     <link rel="stylesheet" href="marketplace.css?v=textures">
-    <link rel="stylesheet" href="advent-calendar.css?v=pixel-5">
+    <link rel="stylesheet" href="advent-calendar.css?v=december-only">
     <script src="display-settings.js?v=textures"></script>
     <script src="educational-questions.js"></script>
     <script src="educational-mode.js?v=front-menu"></script>
   </head>
   <body>
     <div id="gamePicker" class="picker-shell" aria-label="Game picker"></div>
+    <template id="rainbowPicker">
+      <style>
+        * { box-sizing: border-box; }
+        :host {
+          display: block;
+          margin: 0;
+          min-height: 100vh;
+          color: #fff5cf;
+          background-color: #151515;
+          background-image: linear-gradient(#ffffff0b 1px,transparent 1px),linear-gradient(90deg,#ffffff0b 1px,transparent 1px);
+          background-size: 32px 32px;
+          font: bold 15px "Courier New",monospace;
+        }
+        main { width: min(87%,1280px); margin: auto; padding: 16px 0 32px; }
+        header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; margin-bottom: 24px; }
+        h1 { margin: 0; font-size: clamp(32px,6.7vw,96px); line-height: 1; letter-spacing: -.055em; }
+        header p { margin: 8px 0 0; }
+        header button { margin-top: 10px; padding: 12px; background: #ffdf62; color: #111; border: 3px solid black; box-shadow: 4px 4px #000; font: inherit; cursor: pointer; }
+        header button:is(:hover,:focus-visible) { background: #fff5cf; outline: 2px solid #ffdf62; }
+        nav { display: grid; grid-template-columns: repeat(6,1fr); gap: 12px; }
+        nav > * {
+          display: flex; flex-direction: column; gap: 9px; padding: 11px;
+          background: var(--tile); color: #fff8db; min-width: 0;
+          border: 3px solid #040404; box-shadow: 5px 5px 0 #0009;
+          text-decoration: none; overflow-wrap: anywhere;
+        }
+        nav .light { color: #100e09; }
+        nav b { display: grid; place-items: center; width: 46px; height: 43px; color: black; background: var(--badge); border: 3px solid black; font-size: 26px; }
+        nav small { margin-top: auto; }
+        nav a:hover, nav a:focus-visible { outline: 3px solid #fff5cf; transform: translateY(-3px); }
+        footer { margin-top: 26px; }
+        footer a { color: #ffdf62; padding: 10px 0; display: inline-block; }
+        @media (max-width:1050px) { nav { grid-template-columns: repeat(4,1fr); } }
+        @media (max-width:740px) { nav { grid-template-columns: repeat(3,1fr); } main { width: 94%; } }
+        @media (max-width:520px) { nav { grid-template-columns: repeat(2,1fr); } }
+      </style>
+      <main>
+        <header><h1>GAME PICKER</h1><div><p>Choose one of your games.</p><button type="button">Go back to the new version!</button></div></header>
+        <nav aria-label="Rainbow games">
+          <a class="light" style="--tile:#ff7a22;--badge:#fff000" href="games/parkourz/index.html"><b>P</b>PARKOURZ!<small>Ready</small></a>
+          <a style="--tile:#205709;--badge:#f7d66b" href="index.html"><b>H</b>Hide 'n' Seek!<small>Ready</small></a>
+          <a style="--tile:#091f4a;--badge:#ff6ab7" href="games/bubble-blast/index.html"><b>B</b>Bubble Blast<small>Ready</small></a>
+          <a style="--tile:#501acf;--badge:#ffde52" href="games/chis-on-the-loose/index.html"><b>C</b>Chis on the Loose<small>Ready</small></a>
+          <a style="--tile:#160d34;--badge:#ffae2f" href="games/dungeon-explorers/index.html"><b>D</b>DUNGEON EXPLORERS<small>Ready</small></a>
+          <a style="--tile:#083e72;--badge:#6acaff" href="games/flight-master/index.html"><b>F</b>Flight Master<small>Ready</small></a>
+          <a style="--tile:#ad1111;--badge:#ffe55e" href="games/jump-jump/index.html"><b>J</b>JUMP JUMP<small>Ready</small></a>
+          <a style="--tile:#113cb7;--badge:#ffce34" href="games/kiff-o-kart/index.html"><b>K</b>Kiff-o-Kart<small>Ready</small></a>
+          <a style="--tile:#0a4428;--badge:#ff3525" href="games/manhunt/index.html"><b>M</b>Manhunt<small>Ready</small></a>
+          <a style="--tile:#10296d;--badge:#91ff68" href="games/math-game/index.html"><b>M</b>Math Game<small>Ready</small></a>
+          <a style="--tile:#287a13;--badge:#ec9432" href="games/minedaft/index.html"><b>M</b>Minedaft<small>Ready</small></a>
+          <span style="--tile:#551181;--badge:#ffadfb"><b>M</b>Mythical Animals<small>No index.html yet</small></span>
+          <a style="--tile:#2b0f53;--badge:#89efff" href="games/shardbreakers-echoes-of-the-fallen-realm/index.html"><b>S</b>Shardbreakers<small>Ready</small></a>
+          <a style="--tile:#10254a;--badge:#ff9f46" href="games/smooth-rooftop-jumper/index.html"><b>S</b>Smooth Rooftop Jumper<small>Ready</small></a>
+          <span style="--tile:#04091e;--badge:#ffdd67"><b>S</b>Solar Tycoon<small>No index.html yet</small></span>
+          <a style="--tile:#05264b;--badge:#ff5547" href="games/speeding-planes/index.html"><b>S</b>SPEEDING PLANES!<small>Ready</small></a>
+          <a class="light" style="--tile:#ffbd27;--badge:#48d5ff" href="games/subway-surfers/index.html"><b>S</b>Subway Surfers<small>Ready</small></a>
+          <a style="--tile:#48200a;--badge:#ffde69" href="games/super-detective-64/index.html"><b>S</b>Super Detective 64<small>Ready</small></a>
+          <a style="--tile:#118379;--badge:#ffde69" href="games/timmys-trek/index.html"><b>T</b>Timmy's Trek<small>Ready</small></a>
+          <a style="--tile:#303030;--badge:#ff6023" href="games/tnt-parkour/index.html"><b>T</b>TNT Parkour<small>Ready</small></a>
+          <a style="--tile:#09425b;--badge:#ffce48" href="games/turbo-lane/index.html"><b>T</b>Turbo Lane<small>Ready</small></a>
+        </nav>
+        <footer><a href="index.html?menu=updates">← Update List</a></footer>
+      </main>
+    </template>
     <dialog id="marketplace" aria-labelledby="marketTitle">
       <header>
         <h2 id="marketTitle">Marketplace</h2>
@@ -102,7 +166,7 @@
     <audio id="backgroundMusic" src="assets/hide-n-seek-theme.mp4" preload="auto" loop playsinline></audio>
 
     <script id="zapman-christmas-script" src="christmas-pack.js?v=daily-locks-8"></script>
-    <script src="advent-calendar.js?v=daily-locks-5"></script>
+    <script src="advent-calendar.js?v=december-only"></script>
     <script src="tutorials.js"></script>
     <dialog id="paintDialog" class="front-background-dialog" aria-labelledby="paintTitle">
       <h2 id="paintTitle">Draw your background</h2>
@@ -120,7 +184,7 @@
         <button type="button" id="paintSave" class="front-background-done">Save &amp; use</button>
       </form>
     </dialog>
-    <script src="picker.js?v=weekly"></script>
+    <script src="picker.js?v=december-only"></script>
     <script src="marketplace.js?v=textures"></script>
     <script src="arcade-audio.js"></script>
     <script src="game.js"></script>

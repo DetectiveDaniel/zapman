@@ -351,7 +351,21 @@ function renderSettings(resetScroll = false) {
   const sections = {
     play: `
       <button type="button" class="display-setting-row" data-settings-mobile aria-pressed="${mobileModeEnabled}"><span class="settings-mode-label">${phoneIcon} Mobile Mode</span><span class="setting-state">${mobileModeEnabled ? "ON" : "OFF"}</span></button>
-      <button type="button" class="display-setting-row" data-educational-mode>Educational mode</button>`,
+      <button type="button" class="display-setting-row" data-educational-mode>Educational mode</button>
+      <details class="update-list">
+        <summary class="display-setting-row">Update List</summary>
+        <article>
+          <h4>Rainbow Game Picker</h4>
+          <p>Remember the colourful letter tiles? Pick any game marked Ready to play its current version. GO BACK returns you to the rainbow grid.</p>
+          <a data-rainbow href="${escapeAttribute(gameUrl("index.html?menu=rainbow"))}">Open the rainbow picker</a>
+        </article>
+        <article>
+          <h4>Hide ’n’ Seek! · One map</h4>
+          <p>Go back to when Tim had the whole site to himself. Press Start and choose Snow. Walk up to everyone on your list with the arrow keys or WASD. Finish all seven regions and solve the maze in The Ruins to win.</p>
+          <a href="${escapeAttribute(gameUrl("index.html?edition=original"))}">Play the one-map edition</a>
+        </article>
+        <p class="settings-row-note">These recreations keep your current settings. Close Settings to play today’s Zapman.</p>
+      </details>`,
     general: `
       <button type="button" class="settings-tutorial-shortcut" data-settings-tutorials>Watch a tutorial</button>
       <button type="button" class="display-setting-row scheme-row" data-display-palette aria-expanded="${paletteOpen}" aria-controls="displayPalette"><span>Colour Scheme</span><span><span class="scheme-sample" aria-hidden="true"></span><span aria-hidden="true">${paletteOpen ? "▾" : "›"}</span></span></button>
@@ -405,6 +419,12 @@ settingsDialog.addEventListener("change", event => {
   settingsDialog.querySelector("#settingsTutorialSteps").innerHTML = tutorialTranscript(game.folder);
 });
 settingsDialog.addEventListener("click", event => {
+  if (event.target.closest("[data-rainbow]")) {
+    event.preventDefault();
+    settingsDialog.close();
+    changeMenu("rainbow");
+    return;
+  }
   if (event.target.closest("[data-display-close]")) { settingsDialog.close(); return; }
   const section = event.target.closest("[data-settings-section]");
   if (section && section.dataset.settingsSection !== settingsSection) {
@@ -501,12 +521,16 @@ function showRootMobileGame() {
   const toolbar = document.createElement("div");
   toolbar.className = "root-mobile-toolbar";
   toolbar.innerHTML = `
-    <button type="button" data-root-mobile-action="games">Games</button>
+    <button type="button" data-root-mobile-action="games">${pickerParams.get("edition") === "original" ? "Go back to the new version!" : "Games"}</button>
     <button type="button" data-root-mobile-action="off">Mobile Mode Off</button>
   `;
   toolbar.addEventListener("click", (event) => {
     const action = event.target.closest("[data-root-mobile-action]")?.dataset.rootMobileAction;
     if (action === "games") {
+      if (archiveGame) {
+        window.location.href = gameUrl(pickerParams.get("edition") === "rainbow" ? "index.html?menu=rainbow" : "index.html");
+        return;
+      }
       document.body.classList.remove("mobile-game-active");
       toolbar.remove();
       pickerState = "library";
@@ -658,6 +682,22 @@ function renderPicker() {
   pickerRoot.classList.remove("is-hidden");
   pickerRoot.classList.toggle("is-front-menu", pickerState === "front");
   document.body.classList.add("picker-active");
+  if (pickerState === "rainbow") {
+    const host = document.createElement("div");
+    const archive = host.attachShadow({mode:"open"});
+    archive.append(document.querySelector("#rainbowPicker").content.cloneNode(true));
+    archive.querySelector("header button").addEventListener("click", () => changeMenu("front"));
+    for (const link of archive.querySelectorAll("nav a")) {
+      link.href = gameUrl(link.getAttribute("href") + "?edition=rainbow");
+    }
+    archive.querySelector("footer a").addEventListener("click", event => {
+      event.preventDefault();
+      changeMenu("front");
+      openUpdateList();
+    });
+    pickerRoot.replaceChildren(host);
+    return;
+  }
   if (pickerState === "front") renderFrontMenu();
   if (pickerState === "library") {
     renderLibrary();
@@ -671,12 +711,15 @@ function renderPicker() {
 }
 
 function screenFromUrl() {
-  return new URL(window.location.href).searchParams.get("menu") === "games" ? "library" : "front";
+  const menu = new URL(window.location.href).searchParams.get("menu");
+  if (menu === "rainbow") return "rainbow";
+  return menu === "games" ? "library" : "front";
 }
 
 function changeMenu(screen) {
   const url = new URL(window.location.href);
   if (screen === "library") url.searchParams.set("menu", "games");
+  else if (screen === "rainbow") url.searchParams.set("menu", "rainbow");
   else url.searchParams.delete("menu");
   try { window.history.pushState({}, "", url.href); } catch { /* The menu still works if file history is restricted. */ }
   pickerState = screen;
@@ -936,7 +979,7 @@ function renderLibrary() {
           <input id="gameSearch" type="search" value="${escapeAttribute(searchQuery)}" placeholder="Search games..." autocomplete="off" spellcheck="false">
           <button class="picker-search-clear" type="button" data-picker-action="clear-search" aria-label="Clear search">&times;</button>
         </div>
-        <button class="picker-toolbar-button" type="button" data-advent-calendar>Try Advent Calendar!</button>
+        <button class="picker-toolbar-button" type="button" data-advent-calendar hidden>Advent Calendar!</button>
       </nav>
       <p id="gameSearchStatus" class="picker-search-status" role="status" aria-live="polite"></p>
       <div class="picker-grid">
@@ -1331,5 +1374,24 @@ function restoreMenu() {
 window.addEventListener("popstate", restoreMenu);
 window.addEventListener("pageshow", event => { if (event.persisted && pickerState === "loading") restoreMenu(); });
 
+function openUpdateList() {
+  settingsSection = "play";
+  openSettings();
+  settingsDialog.querySelector(".update-list").open = true;
+}
+
 applyMobileMode();
-renderPicker();
+const archiveGame = ["original", "rainbow"].includes(pickerParams.get("edition"));
+if (archiveGame) {
+  document.title = "Hide 'n' Seek!";
+  selectedGame = gameLibrary.find(game => game.folder === "hide-n-seek");
+  openSelectedGame(true);
+} else {
+  renderPicker();
+  if (pickerParams.get("menu") === "updates") {
+    openUpdateList();
+    const url = new URL(window.location.href);
+    url.searchParams.delete("menu");
+    try { history.replaceState({}, "", url); } catch { /* Local file history can be restricted. */ }
+  }
+}

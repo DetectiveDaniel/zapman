@@ -44,7 +44,6 @@ const racers = [
   ['Kiff', 'assets/kiff.png', '#ffd800'],
   ['Jim', 'assets/jim.png', '#9bef16'],
   ['Bobby Three', 'assets/bobby.png', '#bf6c38'],
-  ['Four', 'assets/four.png', '#ffffff'],
   ['Julius Five', 'assets/julius.png', '#d92eea'],
   ['Micheal Six', 'assets/micheal.png', '#f39b49'],
   ['Sam Seven', 'assets/sam.png', '#81dcff'],
@@ -59,7 +58,6 @@ const kartStyles = [
   { id: 'kiff', accent: '#ff8218', drive: 'turbine' },
   { id: 'jim', accent: '#087d35', drive: 'scooter' },
   { id: 'bobby', accent: '#6f321b', drive: 'rocket' },
-  { id: 'four', accent: '#cfd7df', drive: 'bubble' },
   { id: 'julius', accent: '#6c167d', drive: 'scooter' },
   { id: 'micheal', accent: '#ee202d', drive: 'spikes' },
   { id: 'sam', accent: '#1528df', drive: 'jet' },
@@ -1536,7 +1534,7 @@ function drawKart3D(x, y, s, kart, isPlayer) {
     roundRect((lightX - 10) * s, -12 * s, 20 * s, 15 * s, 6 * s, true, false);
   }
 
-  if (!['tom', 'todd', 'glitches', 'four'].includes(style.id)) {
+  if (!['tom', 'todd', 'glitches'].includes(style.id)) {
     ctx.fillStyle = '#e7eef2';
     roundRect(-18 * s, 8 * s, 36 * s, 13 * s, 3 * s, true, false);
     ctx.fillStyle = '#222';
@@ -1545,7 +1543,7 @@ function drawKart3D(x, y, s, kart, isPlayer) {
     ctx.fillText(style.id === 'boom' ? 'BALL' : 'KOK', 0, 17 * s);
   }
 
-  const exhausts = style.id === 'boom' ? [0] : ['tom', 'todd', 'glitches', 'four'].includes(style.id) ? [] : [-35, 35];
+  const exhausts = style.id === 'boom' ? [0] : ['tom', 'todd', 'glitches'].includes(style.id) ? [] : [-35, 35];
   for (const exhaustX of exhausts) {
     ctx.fillStyle = '#aeb7c0';
     ctx.beginPath();
@@ -1610,10 +1608,6 @@ function drawKartDecor(style, s, bodyColor) {
       ctx.strokeStyle = '#592713'; ctx.beginPath(); ctx.moveTo(-58 * s, -7 * s); ctx.lineTo(-40 * s, 5 * s);
       ctx.lineTo(-20 * s, -7 * s); ctx.lineTo(0, 7 * s); ctx.lineTo(20 * s, -7 * s); ctx.lineTo(40 * s, 5 * s); ctx.lineTo(58 * s, -7 * s); ctx.stroke();
       ctx.fillStyle = '#f7a05d'; ctx.beginPath(); ctx.arc(-42 * s, -25 * s, 6 * s, 0, Math.PI * 2); ctx.fill(); break;
-    case 'four':
-      ctx.fillStyle = shade(bodyColor, -.15); ctx.beginPath(); ctx.arc(-52 * s, -7 * s, 24 * s, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#17191b'; ctx.stroke(); ctx.strokeStyle = '#a8b5bf'; ctx.lineWidth = Math.max(2, 7 * s);
-      ctx.beginPath(); ctx.arc(3 * s, -16 * s, 39 * s, .2, 2.9); ctx.stroke(); break;
     case 'julius':
       ctx.fillStyle = '#6c167d'; ctx.fillRect(-6 * s, -57 * s, 12 * s, 75 * s); ctx.fillStyle = '#ff60ee';
       ctx.beginPath(); ctx.moveTo(-31 * s, 16 * s); ctx.lineTo(0, 31 * s); ctx.lineTo(31 * s, 16 * s); ctx.fill(); break;
@@ -1660,8 +1654,6 @@ function drawKartBody(style, s) {
       ctx.moveTo(-72 * s, -28 * s); ctx.lineTo(-54 * s, -51 * s); ctx.lineTo(55 * s, -48 * s);
       ctx.lineTo(73 * s, -21 * s); ctx.lineTo(57 * s, 20 * s); ctx.lineTo(35 * s, 11 * s);
       ctx.lineTo(15 * s, 28 * s); ctx.lineTo(-11 * s, 12 * s); ctx.lineTo(-37 * s, 29 * s); ctx.lineTo(-58 * s, 12 * s); break;
-    case 'four':
-      ctx.ellipse(3 * s, -16 * s, 57 * s, 51 * s, 0, 0, Math.PI * 2); break;
     case 'julius':
       ctx.moveTo(-34 * s, -49 * s); ctx.lineTo(0, -61 * s); ctx.lineTo(35 * s, -45 * s);
       ctx.lineTo(47 * s, 14 * s); ctx.lineTo(0, 34 * s); ctx.lineTo(-46 * s, 14 * s); break;
@@ -1733,7 +1725,7 @@ function drawKartPropulsion(style, s) {
   } else if (style.drive === 'hover') {
     ring(-45, 22, 19, 29, '#ee79f5');
     ring(45, 22, 19, 29, '#ee79f5');
-  } else if (!['spider', 'ribbon', 'bubble'].includes(style.drive)) {
+  } else if (!['spider', 'ribbon'].includes(style.drive)) {
     wheel(-57, 15, 19, 31, style.id === 'sam' ? '#4050ec' : '#666d73');
     wheel(57, 15, 19, 31, style.id === 'sam' ? '#4050ec' : '#666d73');
   }

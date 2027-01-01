@@ -1,8 +1,8 @@
-/* A dated December calendar, with a separate Day 1 early preview. */
+/* A dated December calendar. */
 (() => {
   'use strict';
   const surprises = window.ZapmanChristmas.features.map(({ icon, title, description }) => [icon, title, description]);
-  let dialog, preview = false, opened = new Set(), calendarYear, opener;
+  let dialog, opened = new Set(), calendarYear, opener;
   const openedByYear = new Map();
 
   function season() {
@@ -10,9 +10,7 @@
     return { december: date.getMonth() === 11, day: date.getDate(), year: date.getFullYear() };
   }
   function doorAvailable(day, today = season()) {
-    return today.year === calendarYear && (preview
-      ? !today.december && day === 1
-      : today.december && day <= today.day);
+    return today.year === calendarYear && today.december && day <= today.day;
   }
   function readOpened(year) {
     if (openedByYear.has(year)) return openedByYear.get(year);
@@ -24,7 +22,8 @@
   function mount(root = document) {
     const { december } = season();
     root.querySelectorAll('[data-advent-calendar]').forEach(button => {
-      button.textContent = december ? 'Advent Calendar!' : 'Try Advent Calendar!';
+      button.hidden = !december;
+      button.textContent = 'Advent Calendar!';
       button.setAttribute('aria-haspopup', 'dialog');
       button.setAttribute('aria-controls', 'zapman-advent');
     });
@@ -43,7 +42,7 @@
       const symbol = picture ? `<img class="advent-reward-picture" src="${picture}" alt="">` : revealed ? surprises[day - 1][0] : available ? '✦' : '🔒';
       button.innerHTML = `<span class="advent-door-number">${day}</span><span class="advent-door-symbol" aria-hidden="true">${symbol}</span><span class="advent-door-note">${revealed ? 'Open again' : available ? 'Open me' : 'Not yet'}</span>`;
     });
-    dialog.querySelector('#advent-count').textContent = `${[...opened].filter(day => doorAvailable(day, today)).length} / 24 doors opened${preview ? ' in preview' : ''}`;
+    dialog.querySelector('#advent-count').textContent = `${[...opened].filter(day => doorAvailable(day, today)).length} / 24 doors opened`;
   }
   function showMessage(title, message, symbol = '🎁', day = null) {
     dialog.querySelector('#advent-surprise-title').textContent = title;
@@ -56,10 +55,10 @@
   function open(trigger, rebuild = false) {
     if (dialog?.open && !rebuild) return;
     const today = season();
-    preview = !today.december;
+    if (!today.december) return;
     calendarYear = today.year;
-    opened = preview ? new Set() : readOpened(calendarYear);
-    if (!preview) openedByYear.set(calendarYear, opened);
+    opened = readOpened(calendarYear);
+    openedByYear.set(calendarYear, opened);
     opener = trigger;
     if (!dialog) {
       dialog = document.createElement('dialog');
@@ -79,25 +78,23 @@
           return;
         }
         opened.add(day);
-        if (!preview) {
-          try { localStorage.setItem(`zapman-advent-${calendarYear}`, JSON.stringify([...opened])); }
-          catch { /* Doors remain open for this visit if saving is unavailable. */ }
-        }
+        try { localStorage.setItem(`zapman-advent-${calendarYear}`, JSON.stringify([...opened])); }
+        catch { /* Doors remain open for this visit if saving is unavailable. */ }
         updateDoors();
         const [symbol, title, message] = surprises[day - 1];
         showMessage(title, message, symbol, day);
-        const unlocked = window.ZapmanChristmas.unlock(day, { preview });
+        const unlocked = window.ZapmanChristmas.unlock(day, { preview: false });
         dialog.querySelector('#advent-pack-settings').hidden = !unlocked;
       });
       dialog.addEventListener('close', () => opener?.focus());
     }
     dialog.innerHTML = `
       <div class="advent-topline"><span>ZAPMAN’S FESTIVE COUNTDOWN</span><button type="button" data-advent-close aria-label="Close Advent Calendar">Close</button></div>
-      <header class="advent-header"><span class="advent-badge">${preview ? 'EARLY PREVIEW · DAY 1 ONLY' : 'DECEMBER ' + calendarYear}</span><h1 id="advent-title">Advent Calendar<span aria-hidden="true">!</span></h1><p>A little surprise, every day until Christmas Eve.</p><p class="advent-preview-note">${preview ? 'Try Day 1 now! The other doors unlock on their December dates. Preview progress stays separate.' : 'A new door unlocks each day. Earlier days stay available, and your opened doors are saved on this device.'}</p></header>
+      <header class="advent-header"><span class="advent-badge">DECEMBER ${calendarYear}</span><h1 id="advent-title">Advent Calendar<span aria-hidden="true">!</span></h1><p>A little surprise, every day until Christmas Eve.</p><p class="advent-preview-note">A new door unlocks each day. Earlier days stay available, and your opened doors are saved on this device.</p></header>
       <section class="advent-surprise" aria-live="polite" aria-atomic="true"><span id="advent-surprise-symbol" aria-hidden="true"></span><div><h2 id="advent-surprise-title"></h2><p id="advent-surprise-copy"></p><button id="advent-pack-settings" type="button" data-advent-pack hidden>Christmas Pack settings</button></div></section>
       <div class="advent-grid" role="group" aria-label="24 Advent Calendar doors">${surprises.map((_, i) => `<button type="button" class="advent-door" data-advent-day="${i + 1}"></button>`).join('')}</div>
       <footer class="advent-footer"><span id="advent-count"></span><span>1–24 DECEMBER · MADE FOR PLAY</span></footer>`;
-    showMessage(preview ? 'Have a sneak peek!' : 'Your December adventure', preview ? 'Open Day 1 to try the Christmas Pack. Day 2 opens on 2 December, then one more door each day.' : 'Pick an unlocked door to add a new feature to your Christmas Pack.');
+    showMessage('Your December adventure', 'Pick an unlocked door to add a new feature to your Christmas Pack.');
     updateDoors();
     if (!dialog.open) dialog.showModal();
   }
@@ -109,7 +106,8 @@
     mount();
     if (!dialog?.open) return;
     const today = season();
-    if (preview !== !today.december || calendarYear !== today.year) open(opener, true);
+    if (!today.december) dialog.close();
+    else if (calendarYear !== today.year) open(opener, true);
     else updateDoors();
   }
   window.addEventListener('focus', refresh);

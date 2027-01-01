@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 
-function adventure() {
+function adventure(search = "") {
   const noop = () => {};
   const context = new Proxy({}, { get: (obj, name) => obj[name] ?? noop });
   const element = () => ({
@@ -13,13 +13,47 @@ function adventure() {
   });
   const env = vm.createContext({
     document: { querySelector: element, createElement: element },
-    window: element(), performance, requestAnimationFrame: noop, assert,
+    window: {...element(), location: {search}}, URLSearchParams, performance, requestAnimationFrame: noop, assert,
   });
   const run = code => vm.runInContext(code, env);
   run(fs.readFileSync(require.resolve("../game.js"), "utf8"));
   run("handleMenuClick({clientX:500,clientY:550}); draw();");
   return run;
 }
+
+test("The original edition has no Map 3 shortcut and ends at The Ruins", () => {
+  adventure("?edition=original")(`
+    assert.equal(screen,"menu");
+    handleMenuClick({clientX:500,clientY:230});
+    assert.equal(currentMapIndex,0);
+    assert.equal(currentUnlockOrder()[0],"Snow");
+    for (const name of currentUnlockOrder()) {
+      startMission(mapRegions.find(r => r.name===name));
+      completeMission("Done");
+      if (name!=="The Ruins") continueAdventure();
+    }
+    assert.equal(teleportTimer,0);
+    assert.equal(nextLevel.textContent,"Play Again");
+    continueAdventure();
+    assert.equal(currentMapIndex,0);
+    assert.equal(unlockedRegionIndex,0);
+    assert.equal(completedRegions.size,0);
+  `);
+});
+
+test("Rainbow picker links point to real games and omit modern controls", () => {
+  const html = fs.readFileSync(require.resolve("../index.html"),"utf8");
+  const template = html.split('<template id="rainbowPicker">')[1].split("</template>")[0];
+  const nav = template.split('<nav aria-label="Rainbow games">')[1].split("</nav>")[0];
+  const links = [...nav.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(links).size,19);
+  assert.equal(nav.match(/No index.html yet/g).length,2);
+  assert.doesNotMatch(template, /<img|<input|profile|preview/i);
+  for (const path of links) {
+    const page = fs.readFileSync(require.resolve("../"+path),"utf8");
+    assert.ok(page.includes("game-picker-back.js"),path);
+  }
+});
 
 test("Map 3 follows the drawing and needs three crowns plus boarding", () => {
   adventure()(`

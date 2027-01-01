@@ -5,7 +5,10 @@
     christmas.src = new URL('christmas-pack.js?v=daily-locks-8', sharedScriptUrl).href;
     document.body.append(christmas);
   }
-  const pickerUrl = new URL("index.html?menu=games", sharedScriptUrl).href;
+  const edition = new URL(window.location.href).searchParams.get("edition");
+  const pickerPath = edition === "rainbow" ? "index.html?menu=rainbow"
+    : edition === "original" ? "index.html" : "index.html?menu=games";
+  const pickerUrl = new URL(pickerPath, sharedScriptUrl).href;
   const rootPage = new URL(".", window.location.href).href === new URL(".", sharedScriptUrl).href;
   const faviconUrl = new URL("favicon.svg", sharedScriptUrl).href;
   let favicon = document.querySelector('link[rel~="icon"]');
@@ -122,6 +125,11 @@
   button.textContent = "GO BACK";
   button.setAttribute("data-game-picker-back", "true");
   button.setAttribute("aria-label", "Go back to the game picker");
+  if (edition === "original") {
+    button.textContent = "Go back to the new version!";
+    button.setAttribute("aria-label", button.textContent);
+    button.dataset.newVersion = "true";
+  }
   const backStyle = document.createElement("style");
   backStyle.textContent = `
     [data-game-picker-back] {
@@ -137,6 +145,9 @@
       letter-spacing: 0 !important; line-height: 1 !important; cursor: pointer;
     }
     [data-game-picker-back]:focus-visible { outline: 3px solid #000; outline-offset: 2px; }
+    [data-game-picker-back][data-new-version] { width: auto !important; text-transform: none !important; font: bold 14px sans-serif; }
+    body.mobile-game-active > [data-game-picker-back] { display: none !important; }
+    body.mobile-game-active:has([data-new-version]) .root-mobile-toolbar { grid-template-columns: 1.6fr 1fr; }
     body.picker-active > [data-game-picker-back] { display: none !important; }
   `;
   document.head.append(backStyle);

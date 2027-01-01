@@ -69,27 +69,22 @@ function setup(initialDate, stored = new Map(), storageBlocked = false) {
 }
 
 let app = setup('2026-11-27T12:00:00');
-assert.equal(app.trigger.textContent, 'Try Advent Calendar!');
+assert.equal(app.trigger.hidden, true);
 app.open();
-assert(app.dialog.open); assert.equal(app.dialog.children.length, 24);
-app.choose(1); assert(app.day(1).classList.contains('is-open'));
-for (let day = 2; day <= 24; day++) {
-  assert.equal(app.day(day).attrs['aria-disabled'], 'true');
-  app.choose(day); assert(!app.day(day).classList.contains('is-open'));
-  assert(app.copy().includes(`${day} December`));
-}
-assert.equal(app.rewards.length, 1); assert(app.rewards[0].preview);
-assert.equal(app.stored.size, 0, 'Day 1 preview never saves December progress.');
-app.close(); assert(app.trigger.focused, 'Closing returns keyboard focus to the launcher.');
-app.open(); assert(!app.day(24).classList.contains('is-open'), 'Reopening preview starts fresh.');
-app.choose(1);
+assert(!app.dialog, 'No early preview is available.');
 app.setDate('2026-12-01T00:00:01');
-assert.equal(app.trigger.textContent, 'Advent Calendar!', 'The button switches automatically at the December boundary.');
-assert(!app.day(1).classList.contains('is-open'), 'An open preview switches to separate live December progress.');
+assert.equal(app.trigger.hidden, false);
+assert.equal(app.trigger.textContent, 'Advent Calendar!');
+app.open();
+assert(app.dialog.open);
+assert.equal(app.dialog.children.length, 24);
+app.close();
+assert(app.trigger.focused);
+app.open();
 assert.equal(app.day(1).attrs['aria-disabled'], 'false');
 assert.equal(app.day(2).attrs['aria-disabled'], 'true');
 app.choose(24); assert(!app.day(24).classList.contains('is-open')); assert(app.copy().includes('24 December'));
-assert.equal(app.rewards.length, 2, 'A locked door cannot grant a feature, even across the preview boundary.');
+assert.equal(app.rewards.length, 0, 'A locked door cannot grant a feature.');
 app.choose(1); assert.deepEqual(JSON.parse(app.stored.get('zapman-advent-2026')), [1]);
 app.setDate('2026-12-02T00:00:01');
 assert.equal(app.day(1).attrs['aria-disabled'], 'false', 'Earlier doors stay available.');
@@ -103,7 +98,9 @@ assert(app.day(1).classList.contains('is-open'), 'Real calendar progress survive
 app.choose(2); app.choose(3); assert.equal(app.day(4).attrs['aria-disabled'], 'true');
 app.setDate('2026-12-24T12:00:00'); assert.equal(app.day(24).attrs['aria-disabled'], 'false');
 app.choose(24); assert(app.copy().includes('Merry Christmas'));
-app.setDate('2027-01-01T00:00:01'); app.choose(4);
+app.setDate('2027-01-01T00:00:01');
+assert(app.trigger.hidden && !app.dialog.open);
+app.choose(4);
 assert(!app.day(4).classList.contains('is-open'), 'An old live calendar cannot open doors after the season.');
 app.close(); app = setup('2027-12-01T12:00:00', saved); app.open();
 assert(!app.day(1).classList.contains('is-open'), 'Each year starts with its own progress.');
@@ -121,4 +118,4 @@ assert.deepEqual(app.rewards.map(reward => reward.day), Array.from({ length:24 }
 app = setup('2026-12-01T12:00:00', new Map([['zapman-advent-2026','[1,2,24]']])); app.open();
 assert(!app.day(2).classList.contains('is-open'), 'Saved future doors still stay locked.');
 assert.equal(app.nodes.get('#advent-count').textContent, '1 / 24 doors opened');
-console.log('Passed Day 1 preview, all 24 daily unlocks, preview isolation, open-calendar midnight switch, future saved-door locks, catch-up, saving/reload, year rollover, corrupt/blocked storage and focus return.');
+console.log('Passed December-only visibility, all 24 daily unlocks, open-calendar midnight switch, future saved-door locks, catch-up, saving/reload, year rollover, corrupt/blocked storage and focus return.');
